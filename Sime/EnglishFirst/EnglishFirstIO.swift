@@ -1,0 +1,203 @@
+import Carbon
+import InputMethodKit
+
+// MARK: - KeystrokeRewriter
+
+/// 앱에 이미 들어간 글자를 지우고 다시 쓴다.
+///
+/// 지우기는 키 이벤트로 보내야 터미널에서도 듣는다. IMK의 insertText는 바로 들어가고 보낸 키 이벤트는
+/// 큐 뒤에 붙으므로, 지우기 뒤에 표시 키(F20)를 보내 두고 그 키가 돌아왔을 때 글을 넣는다.
+/// 그 사이에 들어온 사용자 키는 붙잡았다가 순서대로 다시 보낸다.
+final class KeystrokeRewriter {
+    static let backspaceKeyCode: CGKeyCode = 0x33
+    static let returnKeyCode: CGKeyCode = 0x24
+    static let tabKeyCode: CGKeyCode = 0x30
+    static let sentinelKeyCode: CGKeyCode = 0x5A
+    static let timeout: TimeInterval = 1.0
+    /// 붙잡을 수 있는 사용자 키 수. 넘으면 바꾸기를 멈춘다.
+    static let maxQueued = 64
+
+    private struct QueuedKey {
+        let keyCode: CGKeyCode
+        let flags: CGEventFlags
+    }
+
+    private struct Pending {
+        var remainingBackspaces: Int
+        let text: String
+        let then: BoundaryKey?
+        let client: IMKTextInput
+        var queued: [QueuedKey]
+        let generation: Int
+    }
+
+    private var pending: Pending?
+    private var generation = 0
+
+    var isBusy: Bool { pending != nil }
+
+    func start(deleteCount: Int, text: String, then: BoundaryKey?, client: IMKTextInput) {
+        guard pending == nil else {
+            Log.shared.error("[EnglishFirst] 바꾸는 중에 다른 바꾸기가 들어옴")
+            return
+        }
+        guard deleteCount > 0 else {
+            finish(text: text, then: then, client: client, queued: [])
+            return
+        }
+        generation += 1
+        let current = generation
+        pending = Pending(remainingBackspaces: deleteCount, text: text, then: then, client: client, queued: [],
+                          generation: current)
+        for _ in 0..<deleteCount { post(Self.backspaceKeyCode) }
+        post(Self.sentinelKeyCode)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.timeout) { [weak self] in
+            self?.expire(current)
+        }
+    }
+
+    /// 바꾸는 중이면 이 이벤트를 먹을지(true) 앱에 넘길지(false)를 돌려주고, 바꾸는 중이 아니면 nil을 돌려준다.
+    func intercept(_ event: NSEvent) -> Bool? {
+        guard var current = pending else { return nil }
+        guard event.type == .keyDown else {
+            Log.shared.error("[EnglishFirst] 바꾸는 중에 \(event.type.rawValue) 이벤트가 들어와 바꾸기를 멈춤")
+            abort()
+            return false
+        }
+        let keyCode = CGKeyCode(event.keyCode)
+        if keyCode == Self.backspaceKeyCode, current.remainingBackspaces > 0 {
+            current.remainingBackspaces -= 1
+            pending = current
+            return false
+        }
+        if keyCode == Self.sentinelKeyCode {
+            pending = nil
+            if current.remainingBackspaces > 0 {
+                Log.shared.error("[EnglishFirst] 지우기 \(current.remainingBackspaces)개가 돌아오지 않은 채 표시 키가 옴")
+            }
+            finish(text: current.text, then: current.then, client: current.client, queued: current.queued)
+            return true
+        }
+        guard current.queued.count < Self.maxQueued else {
+            Log.shared.error("[EnglishFirst] 붙잡은 키가 \(Self.maxQueued)개를 넘어 바꾸기를 멈춤")
+            abort()
+            return false
+        }
+        current.queued.append(QueuedKey(keyCode: keyCode, flags: Self.flags(event.modifierFlags)))
+        pending = current
+        return true
+    }
+
+    func cancel() {
+        guard pending != nil else { return }
+        Log.shared.error("[EnglishFirst] 입력기가 꺼져 바꾸기를 멈춤")
+        abort()
+    }
+
+    private func finish(text: String, then: BoundaryKey?, client: IMKTextInput, queued: [QueuedKey]) {
+        client.insertText(text, replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
+        switch then {
+        case .enter: post(Self.returnKeyCode)
+        case .tab: post(Self.tabKeyCode)
+        case nil: break
+        }
+        replay(queued)
+    }
+
+    private func expire(_ expected: Int) {
+        guard let current = pending, current.generation == expected else { return }
+        Log.shared.error("[EnglishFirst] 바꾸기 시간 초과, 남은 지우기 \(current.remainingBackspaces)개, 글을 넣지 않음")
+        abort()
+    }
+
+    private func abort() {
+        guard let current = pending else { return }
+        pending = nil
+        replay(current.queued)
+    }
+
+    private func replay(_ keys: [QueuedKey]) {
+        for key in keys { post(key.keyCode, flags: key.flags) }
+    }
+
+    private func post(_ keyCode: CGKeyCode, flags: CGEventFlags = []) {
+        let source = CGEventSource(stateID: .privateState)
+        for down in [true, false] {
+            guard let event = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: down) else {
+                Log.shared.error("[EnglishFirst] 키 이벤트를 만들지 못함: \(keyCode)")
+                continue
+            }
+            event.flags = flags
+            event.post(tap: .cghidEventTap)
+        }
+    }
+
+    private static func flags(_ modifiers: NSEvent.ModifierFlags) -> CGEventFlags {
+        var flags: CGEventFlags = []
+        if modifiers.contains(.shift) { flags.insert(.maskShift) }
+        if modifiers.contains(.control) { flags.insert(.maskControl) }
+        if modifiers.contains(.option) { flags.insert(.maskAlternate) }
+        if modifiers.contains(.command) { flags.insert(.maskCommand) }
+        if modifiers.contains(.capsLock) { flags.insert(.maskAlphaShift) }
+        return flags
+    }
+}
+
+// MARK: - PreviewPanel
+
+/// 영문으로 치는 동안 커서 아래에 한글 조합을 보인다.
+final class PreviewPanel {
+    private let padding = NSSize(width: 6, height: 3)
+
+    private lazy var label: NSTextField = {
+        let label = NSTextField(labelWithString: "")
+        label.font = NSFont.systemFont(ofSize: 15)
+        return label
+    }()
+
+    private lazy var panel: NSPanel = {
+        let panel = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 10, height: 10),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: true
+        )
+        panel.level = .popUpMenu
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.ignoresMouseEvents = true
+        panel.hidesOnDeactivate = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        let content = NSView()
+        content.wantsLayer = true
+        content.layer?.cornerRadius = 5
+        content.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+        content.addSubview(label)
+        panel.contentView = content
+        return panel
+    }()
+
+    func show(text: String, converts: Bool, client: IMKTextInput) {
+        var caret = NSRect.zero
+        _ = client.attributes(forCharacterIndex: 0, lineHeightRectangle: &caret)
+        guard caret != .zero else {
+            Log.shared.debug("[Preview] 커서 위치를 받지 못함")
+            hide()
+            return
+        }
+        label.stringValue = text
+        label.textColor = converts ? .labelColor : .secondaryLabelColor
+        label.sizeToFit()
+        let size = NSSize(width: label.frame.width + padding.width * 2, height: label.frame.height + padding.height * 2)
+        panel.setContentSize(size)
+        label.setFrameOrigin(NSPoint(x: padding.width, y: padding.height))
+        panel.setFrameOrigin(NSPoint(x: caret.minX, y: caret.minY - size.height - 4))
+        panel.orderFrontRegardless()
+    }
+
+    func hide() {
+        guard panel.isVisible else { return }
+        panel.orderOut(nil)
+    }
+}
