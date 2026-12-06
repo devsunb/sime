@@ -7,6 +7,7 @@ private enum KeyCode {
     static let enter: UInt16 = 0x24
     static let keypadEnter: UInt16 = 0x4C
     static let tab: UInt16 = 0x30
+    static let space: UInt16 = 0x31
     static let backspace: UInt16 = 0x33
     static let forwardDelete: UInt16 = 0x75
     static let escape: UInt16 = 0x35
@@ -63,6 +64,14 @@ open class SimeInputController: IMKInputController {
     private var prevKeyUpTime: TimeInterval = Date().timeIntervalSince1970
     private var keyUpDelta: TimeInterval = 0
     private var keyUpMonitor: Any?
+
+    private lazy var englishFirst = EnglishFirstSession(detector: EnglishFirstDetector(lists: .builtin))
+    private let rewriter = KeystrokeRewriter()
+    private lazy var previewPanel = PreviewPanel()
+
+    private var isEnglishFirst: Bool {
+        OptHandler.shared.keyboardTag == KeyboardKind.englishFirst.rawValue
+    }
 
     // MARK: - Initialization
 
@@ -161,6 +170,15 @@ open class SimeInputController: IMKInputController {
         let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
         let flags = event.flags
 
+        if isEnglishFirst {
+            // 앱 메뉴가 먼저 가져가 handle에 오지 않는 단축키도 커서를 옮길 수 있으므로 토큰을 버린다
+            let modified = flags.contains(.maskCommand) || flags.contains(.maskAlternate) || flags.contains(.maskControl)
+            if !rewriter.isBusy, KeyCode.compositionKeys.contains(keyCode) || modified {
+                resetEnglishFirst()
+            }
+            return
+        }
+
         // Escape, 방향키, Home/End, Page Up/Down, Function 키: modifier 무관하게 항상 Composition
         if KeyCode.compositionKeys.contains(keyCode) {
             commitComposition(client())
@@ -177,9 +195,11 @@ open class SimeInputController: IMKInputController {
 
     @objc private func keyboardDidChange(_ notification: Notification) {
         guard let tag = notification.userInfo?["tag"] as? Int else { return }
+        resetEnglishFirst()
         hangul.flush()
         hangul.stop()
         hangul.start(tag)
+        if tag == KeyboardKind.englishFirst.rawValue { configureEnglishFirst(client()) }
     }
 
     @objc private func processOnKeyUpDidChange(_ notification: Notification) {
@@ -199,10 +219,13 @@ open class SimeInputController: IMKInputController {
         SimeInputController.activeController = self
         hangul = Hangul()
         hangul.start(OptHandler.shared.keyboardTag)
+        if isEnglishFirst { configureEnglishFirst(sender) }
     }
 
     override open func deactivateServer(_ sender: Any!) {
         super.deactivateServer(sender)
+        rewriter.cancel()
+        resetEnglishFirst()
         hangul.flush()
         updateDisplay(sender)
         hangul.stop()
@@ -210,6 +233,7 @@ open class SimeInputController: IMKInputController {
     }
 
     override open func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
+        if isEnglishFirst { return handleEnglishFirst(event, sender) }
         switch event.type {
         case .keyDown:
             let eaten = handleKeyDown(event, sender)
@@ -225,6 +249,10 @@ open class SimeInputController: IMKInputController {
     }
 
     override open func commitComposition(_ sender: Any!) {
+        if isEnglishFirst {
+            if !rewriter.isBusy { resetEnglishFirst() }
+            return
+        }
         hangul.flush()
         updateDisplay(sender)
     }
@@ -335,6 +363,81 @@ open class SimeInputController: IMKInputController {
             return
         }
         process(client, ascii)
+    }
+
+    // MARK: - English First
+
+    private func configureEnglishFirst(_ sender: Any!) {
+        let client = sender as? IMKTextInput
+        englishFirst.detector.lists = EnglishFirstLists.current()
+        englishFirst.isTerminal = CommandCatalog.isTerminal(client?.bundleIdentifier())
+        englishFirst.reset()
+        Log.shared.debug("[EnglishFirst] activate terminal=\(englishFirst.isTerminal)")
+    }
+
+    private func resetEnglishFirst() {
+        englishFirst.reset()
+        previewPanel.hide()
+    }
+
+    private func handleEnglishFirst(_ event: NSEvent, _ sender: Any!) -> Bool {
+        if let consumed = rewriter.intercept(event) { return consumed }
+        guard event.type == .keyDown else {
+            resetEnglishFirst()
+            return false
+        }
+        let action = englishFirst.handle(sessionKey(for: event))
+        let consumed = perform(action, sender)
+        updatePreview(sender)
+        return consumed
+    }
+
+    private func sessionKey(for event: NSEvent) -> SessionKey {
+        let flags = event.modifierFlags
+        if flags.contains(.command) || flags.contains(.option) || flags.contains(.control) { return .reset }
+        let shift = flags.contains(.shift)
+        switch event.keyCode {
+        case KeyCode.enter, KeyCode.keypadEnter: return .enter
+        case KeyCode.tab: return .tab
+        case KeyCode.backspace: return .backspace
+        case KeyCode.space: return .space(shift: shift, time: event.timestamp)
+        default: break
+        }
+        guard !KeyCode.compositionKeys.contains(event.keyCode),
+              let ascii = toAscii(event.keyCode, flags), ascii.count == 1, let ch = ascii.first,
+              ch != "\t", ch != " " else { return .reset }
+        return .character(ch, shift: shift, time: event.timestamp)
+    }
+
+    private func perform(_ action: SessionAction, _ sender: Any!) -> Bool {
+        switch action {
+        case .pass:
+            return false
+        case let .insert(text):
+            guard let client = sender as? IMKTextInput else {
+                Log.shared.error("[EnglishFirst] 클라이언트가 없어 글을 넣지 못함")
+                return false
+            }
+            client.insertText(text, replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
+            return true
+        case let .rewrite(delete, insert, then):
+            guard let client = sender as? IMKTextInput else {
+                Log.shared.error("[EnglishFirst] 클라이언트가 없어 바꾸지 못함")
+                return false
+            }
+            Log.shared.debug("[EnglishFirst] rewrite delete=\(delete) insert='\(insert)'")
+            rewriter.start(deleteCount: delete, text: insert, then: then, client: client)
+            return true
+        }
+    }
+
+    private func updatePreview(_ sender: Any!) {
+        guard OptHandler.shared.previewEnabled, !rewriter.isBusy,
+              let client = sender as? IMKTextInput, let preview = englishFirst.preview() else {
+            previewPanel.hide()
+            return
+        }
+        previewPanel.show(text: preview.text, converts: preview.converts, client: client)
     }
 
     // MARK: - Helper Methods

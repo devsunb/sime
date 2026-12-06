@@ -6,6 +6,7 @@
 
 - 두벌식 - 기본값
 - 세모이 ([세벌식 모아치기 e](https://blog.naver.com/eekdland/220526834927))
+- 영문 우선 (실험): 영문으로 바로 치고, 두벌식 한글로 읽히는 단어만 Space, Enter, Tab에서 한글로 바꾼다
 
 ## 설치
 
@@ -118,6 +119,64 @@ defaults write dev.sunb.inputmethod.sime keyboard -int 0
 
 # 세모이
 defaults write dev.sunb.inputmethod.sime keyboard -int 1
+```
+
+### 영문 우선 모드 (실험)
+
+```bash
+defaults write dev.sunb.inputmethod.sime keyboard -int 2
+```
+
+키는 앱에 영문 그대로 들어간다. 그래서 터미널 명령, Vim normal mode, Espanso 트리거가 입력 소스와 상관없이 동작한다.
+Space, Enter, Tab을 누르면 지난 공백 뒤에 친 단어를 판정하고, 한글이면 친 글자를 지우고 한글을 넣는다.
+
+판정 순서:
+- 글자 외의 문자(숫자, `/`, `_` 등)가 섞인 단어는 영문으로 둔다. 앞뒤 괄호와 문장부호는 떼고 본다.
+- 표준 두벌식으로 조합했을 때 낱자모가 남으면 영문이다 (`ls` -> ㅣㄴ, `cd` -> ㅊㅇ, 한 글자는 모두 영문).
+  - ㅋㅋ, ㅎㅎ, ㅇㅇ, ㄹㅇ, ㅜㅜ, ㅜ.ㅜ, ㅜㅡㅜ 같은 자모 표현은 한글로 바꾼다.
+  - 영어 뒤에 조사를 붙여 친 꼴은 조사만 바꾼다 (`githubdp` -> github에).
+- 완성 음절만 나와도 영어 단어 목록에 있으면 영문이다 (`the`, `check`, `git`).
+- `to`(새), `go`(해), `rm`(그)처럼 흔한 한국어와 겹치는 단어는 같은 줄의 앞 단어가 영문이면 영문, 아니면 한글이다.
+- 터미널에서 줄의 첫 단어(그리고 `|`, `&&`, `;`, `sudo` 뒤)는 명령 이름이면 영문으로 둔다.
+  명령 이름은 PATH에 흔히 있는 폴더를 읽어 만든다.
+- Sime 두벌식의 순서 보정(모음 뒤 자음을 초성으로 넣기)은 판정에 쓰지 않고, 바꿀 한글을 만들 때만 쓴다.
+
+고치기:
+- 확정한 바로 뒤 Shift+Space: 방금 단어를 반대로 바꾼다 (한글 <-> 영문). 다시 누르면 되돌린다.
+- 단어를 치는 중 Shift+Space: 판정과 반대로 확정한다.
+- Shift로 친 글자 바로 뒤 0.35초 안의 Shift+Space는 그냥 Space로 본다.
+
+미리보기: 치는 동안 커서 아래에 확정하면 보일 한글을 띄운다. 회색이면 영문으로 남고, Shift+Space로 그 한글을 고를 수 있다.
+
+```bash
+# 미리보기 끄기 (기본값 1)
+defaults write dev.sunb.inputmethod.sime preview -int 0
+
+# 늘 영문으로 둘 단어, 늘 한글로 바꿀 키열
+defaults write dev.sunb.inputmethod.sime englishWords -array dot fmt
+defaults write dev.sunb.inputmethod.sime hangulWords -array rm
+
+# 터미널 줄 첫 단어에서 영문으로 둘 명령과 별칭, 더 읽을 명령 폴더, 터미널로 볼 앱
+defaults write dev.sunb.inputmethod.sime commands -array gs gl
+defaults write dev.sunb.inputmethod.sime commandDirs -array ~/scripts
+defaults write dev.sunb.inputmethod.sime terminalApps -array org.gnu.Emacs
+```
+
+배열 설정은 다른 창으로 옮기거나 입력기를 다시 고를 때 다시 읽는다.
+
+알려진 한계:
+- 지우기는 Backspace 키 이벤트로 보내고, 그 뒤에 보낸 표시 키(F20)가 돌아오면 한글을 넣는다. 바꾸는 동안 친 키는 붙잡았다가 다시 보낸다. 1초 안에 표시 키가 돌아오지 않으면 바꾸기를 멈추고 로그에 남긴다.
+- 자동 완성이나 괄호 짝 넣기처럼 앱이 글을 더 넣으면 지울 글자 수가 어긋날 수 있다.
+- Vim normal mode에서 한글로 읽히는 키 뒤에 Space를 누르면 지우기가 커서 이동으로 들어갈 수 있다. Esc를 누르면 친 단어를 버린다.
+- `dubeolDouble`(연타 쌍자음) 설정의 시간 판정은 다시 조합할 때 반영되지 않는다.
+
+영어 단어 목록(`Sime/EnglishFirst/EnglishWordList.swift`)은 `scripts/gen-english-words.py`로 만든다.
+출처는 macOS `/usr/share/dict/words`(public domain), [NGSL](https://www.newgeneralservicelist.com/) 1.2(CC BY-SA 4.0),
+[HaneulKeyboard](https://github.com/Hyunjin-Cho/HaneulKeyboard)의 `english_supplement`(Apache-2.0)다.
+한국어 글은 한국어와 겹치는 영어 단어를 빼는 데만 쓰고 목록에 넣지 않는다.
+
+```bash
+python3 scripts/gen-english-words.py --haneul-dir <HaneulKeyboard>/Resources/IM --korean-corpus <한국어 글 폴더>
 ```
 
 ### 손 뗄 때 입력 처리

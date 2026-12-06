@@ -16,6 +16,8 @@ enum KeyboardFactory {
             keyboard = KeyboardDubeol()
         case .semoi:
             keyboard = KeyboardSemoi()
+        case .englishFirst:
+            keyboard = KeyboardDubeol()
         }
 
         cache[kind] = keyboard
