@@ -7,11 +7,6 @@ enum TokenLanguage {
     case hangul
 }
 
-struct EnglishFirstContext: Equatable {
-    var previous: TokenLanguage?
-    var commandPosition: Bool
-}
-
 /// 토큰을 어떻게 확정할지. keep은 본문 앞에서 영어로 남길 글자 수이고, hangul은 그 뒤 키를 바꿀 글이다.
 struct TokenVerdict: Equatable {
     let language: TokenLanguage
@@ -153,13 +148,11 @@ enum StrictDubeol {
 
 struct EnglishFirstLists {
     var english: Set<String>
-    var ambiguous: Set<String>
     var splitBlock: Set<String>
     var wholeWords: Set<String>
     var particleKeys: Set<String>
     var userEnglish: Set<String> = []
     var userHangul: Set<String> = []
-    var commands: Set<String> = []
 
     static func words(_ literal: String) -> Set<String> {
         Set(literal.split(separator: "\n").map(String.init).filter { !$0.isEmpty })
@@ -167,71 +160,18 @@ struct EnglishFirstLists {
 
     static let builtin = EnglishFirstLists(
         english: words(EnglishWordList.english),
-        ambiguous: words(EnglishWordList.ambiguous),
         splitBlock: words(EnglishWordList.splitBlock),
         wholeWords: words(EnglishWordList.wholeWords),
         particleKeys: words(EnglishWordList.particleKeys)
     )
 
-    /// 기본 목록에 사용자 설정(defaults)과 명령 목록을 더한다.
+    /// 기본 목록에 사용자 설정(defaults)을 더한다.
     static func current() -> EnglishFirstLists {
         let opts = OptHandler.shared
         var lists = builtin
         lists.userEnglish = Set(opts.stringList(OptHandler.Keys.englishWords))
         lists.userHangul = Set(opts.stringList(OptHandler.Keys.hangulWords))
-        lists.commands = CommandCatalog.commands(extraDirectories: opts.stringList(OptHandler.Keys.commandDirs))
-            .union(opts.stringList(OptHandler.Keys.commands))
         return lists
-    }
-}
-
-// MARK: - CommandCatalog
-
-enum CommandCatalog {
-    static let defaultDirectories = [
-        "/bin", "/sbin", "/usr/bin", "/usr/sbin", "/usr/local/bin",
-        "/opt/homebrew/bin", "/opt/homebrew/sbin",
-        "~/.local/bin", "~/bin", "~/dot/bin", "~/.cargo/bin", "~/go/bin", "~/.go/bin", "~/.bun/bin",
-        "~/.nix-profile/bin", "/nix/var/nix/profiles/default/bin", "/run/current-system/sw/bin",
-        "~/.local/share/mise/shims",
-    ]
-
-    static let terminalBundleIDs: Set<String> = [
-        "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "net.kovidgoyal.kitty",
-        "org.alacritty", "com.github.wez.wezterm", "dev.warp.Warp-Stable", "com.superlogical.rex",
-    ]
-
-    private static var cache: (key: [String], time: Date, names: Set<String>)?
-    private static let cacheLifetime: TimeInterval = 60
-
-    static func commands(extraDirectories: [String]) -> Set<String> {
-        let dirs = defaultDirectories + extraDirectories
-        if let cache, cache.key == dirs, Date().timeIntervalSince(cache.time) < cacheLifetime {
-            return cache.names
-        }
-        let names = scan(dirs)
-        cache = (dirs, Date(), names)
-        Log.shared.debug("[EnglishFirst] commands=\(names.count)")
-        return names
-    }
-
-    /// 없는 폴더는 기기마다 다르므로 건너뛴다.
-    static func scan(_ directories: [String]) -> Set<String> {
-        var names = Set<String>()
-        for dir in directories {
-            let path = (dir as NSString).expandingTildeInPath
-            guard let entries = try? FileManager.default.contentsOfDirectory(atPath: path) else { continue }
-            for entry in entries where !entry.isEmpty && entry.allSatisfy({ $0.isASCII && $0.isLetter }) {
-                names.insert(entry)
-            }
-        }
-        return names
-    }
-
-    static func isTerminal(_ bundleID: String?) -> Bool {
-        guard let bundleID else { return false }
-        return terminalBundleIDs.contains(bundleID)
-            || OptHandler.shared.stringList(OptHandler.Keys.terminalApps).contains(bundleID)
     }
 }
 
@@ -309,49 +249,52 @@ final class EnglishFirstDetector {
         return String(chars)
     }
 
-    func verdict(core typed: String, context: EnglishFirstContext) -> TokenVerdict {
+    /// 규칙: 낱자모 없이 한글로 읽히고 영어 목록에 없으면 한글, 나머지는 영문.
+    /// 자모 표현(ㅋㅋ), 한글 단어에 붙인 자모 묶음(좋다ㅋㅋ), 영어 뒤 조사(git은)는 따로 본다.
+    func verdict(core typed: String) -> TokenVerdict {
         guard !typed.isEmpty else { return .english }
         let core = Self.undoShiftRollover(typed)
-        if let expression = Self.punctuatedJamoExpressions[core], !context.commandPosition {
-            return .hangul(expression)
-        }
+        if let expression = Self.punctuatedJamoExpressions[core] { return .hangul(expression) }
         guard core.allSatisfy({ $0.isASCII && $0.isLetter }) else { return .english }
 
         let lower = core.lowercased()
         if lists.userEnglish.contains(core) || lists.userEnglish.contains(lower) { return .english }
-        if context.commandPosition, lists.commands.contains(core) || lists.commands.contains(lower) {
-            return .english
-        }
         guard let composed = composer.compose(core) else { return .english }
-        let complete = StrictDubeol.isComplete(core)
-        if !context.commandPosition, lists.userHangul.contains(core) || lists.userHangul.contains(lower) {
-            return .hangul(composed.text)
-        }
+        if lists.userHangul.contains(core) || lists.userHangul.contains(lower) { return .hangul(composed.text) }
         if Self.hasForeignUppercase(core) {
             return split(core, wholeIsClean: false) ?? .english
         }
-        if !complete {
+        if !StrictDubeol.isComplete(core) {
             if Self.isJamoExpression(composed.text) { return .hangul(composed.text) }
-            if let mixed = jamoRunBesideKorean(core, context: context) { return .hangul(mixed) }
+            if let mixed = jamoRunBesideKorean(core) { return .hangul(mixed) }
             return split(core, wholeIsClean: false) ?? .english
         }
-        if Self.isConventionalCase(core) {
-            if lists.ambiguous.contains(lower) {
-                return context.previous == .english ? .english : .hangul(composed.text)
-            }
-            if lists.english.contains(lower) { return .english }
-        }
+        if Self.isConventionalCase(core), lists.english.contains(lower) { return .english }
         return split(core, wholeIsClean: true) ?? .hangul(composed.text)
     }
 
-    /// Shift+Space로 고를 반대 판정. 한글이었으면 영어로, 영어였으면 본문 전체를 한글로 바꾼다.
-    func opposite(of verdict: TokenVerdict, core: String) -> TokenVerdict {
-        if verdict.language == .hangul { return .english }
-        if let expression = Self.punctuatedJamoExpressions[core] { return .hangul(expression) }
-        guard core.allSatisfy({ $0.isASCII && $0.isLetter }), let composed = composer.compose(core) else {
-            return .english
+    /// Shift+Space로 돌아가며 고를 판정들. 영문, 영어+조사, 자모 묶음을 붙인 한글, 전체 한글 순이다.
+    func candidates(core typed: String) -> [TokenVerdict] {
+        let core = Self.undoShiftRollover(typed)
+        var list: [TokenVerdict] = [.english]
+        if let expression = Self.punctuatedJamoExpressions[core] { list.append(.hangul(expression)) }
+        if core.allSatisfy({ $0.isASCII && $0.isLetter }) {
+            let complete = StrictDubeol.isComplete(core)
+            if let split = split(core, wholeIsClean: complete, checkWholeWords: false) { list.append(split) }
+            if !complete, let mixed = jamoRunBesideKorean(core) { list.append(.hangul(mixed)) }
+            if let composed = composer.compose(core) { list.append(.hangul(composed.text)) }
         }
-        return .hangul(composed.text)
+        list.append(verdict(core: typed))
+        var unique: [TokenVerdict] = []
+        for item in list where !unique.contains(item) { unique.append(item) }
+        return unique
+    }
+
+    /// 지금 판정 다음 차례의 판정
+    func next(after current: TokenVerdict, core: String) -> TokenVerdict {
+        let list = candidates(core: core)
+        guard let index = list.firstIndex(of: current) else { return list.first ?? .english }
+        return list[(index + 1) % list.count]
     }
 
     /// 키를 되풀이한 자모 묶음(ㅋㅋ, ㅎㅎ, ㅠㅠ, ㅜㅜ)인지. 두 번 이상이어야 한다.
@@ -363,14 +306,14 @@ final class EnglishFirstDetector {
 
     /// 한글 단어 앞이나 뒤에 ㅋㅋ, ㅠㅠ 같은 자모 묶음을 붙여 친 꼴(좋다ㅋㅋ, ㅋㅋ진짜)이면 두 부분을 따로 조합한 글.
     /// 한 번에 조합하면 받침이 넘어가(안녕ㅠㅠ -> 안녀유ㅠ) 따로 조합한다.
-    private func jamoRunBesideKorean(_ core: String, context: EnglishFirstContext) -> String? {
+    private func jamoRunBesideKorean(_ core: String) -> String? {
         let chars = Array(core)
         guard chars.count >= 3 else { return nil }
         for cut in 1..<chars.count {
             let head = String(chars[..<cut])
             let tail = String(chars[cut...])
-            let runAfter = Self.isJamoRun(tail) && isPlainKorean(head, context: context)
-            let runBefore = Self.isJamoRun(head) && isPlainKorean(tail, context: context)
+            let runAfter = Self.isJamoRun(tail) && isPlainKorean(head)
+            let runBefore = Self.isJamoRun(head) && isPlainKorean(tail)
             guard runAfter || runBefore,
                   let first = composer.compose(head), let second = composer.compose(tail) else { continue }
             return first.text + second.text
@@ -378,17 +321,18 @@ final class EnglishFirstDetector {
         return nil
     }
 
-    private func isPlainKorean(_ keys: String, context: EnglishFirstContext) -> Bool {
+    private func isPlainKorean(_ keys: String) -> Bool {
         guard StrictDubeol.isComplete(keys) else { return false }
-        let verdict = verdict(core: keys, context: context)
+        let verdict = verdict(core: keys)
         return verdict.language == .hangul && verdict.keep == 0
     }
 
     /// 영어 뒤에 조사를 붙여 친 꼴(git은, PR을, z를)을 찾는다. 긴 조사부터 본다.
     /// 전체가 한글로 읽히는 토큰은 앞부분이 세 글자 이상 영어 단어일 때만 나눈다.
-    private func split(_ core: String, wholeIsClean: Bool) -> TokenVerdict? {
+    private func split(_ core: String, wholeIsClean: Bool, checkWholeWords: Bool = true) -> TokenVerdict? {
         let chars = Array(core)
-        guard chars.count >= 2, !lists.wholeWords.contains(core.lowercased()) else { return nil }
+        guard chars.count >= 2 else { return nil }
+        if checkWholeWords, lists.wholeWords.contains(core.lowercased()) { return nil }
         let shortest = wholeIsClean ? 3 : 1
         guard chars.count > shortest else { return nil }
         for keep in shortest..<chars.count {
@@ -404,7 +348,7 @@ final class EnglishFirstDetector {
 
     private func isSplitPrefix(_ prefix: String, wholeIsClean: Bool) -> Bool {
         let lower = prefix.lowercased()
-        if lists.splitBlock.contains(lower) || lists.ambiguous.contains(lower) { return false }
+        if lists.splitBlock.contains(lower) { return false }
         if Self.isConventionalCase(prefix), prefix.count >= 3,
            lists.english.contains(lower) || lists.userEnglish.contains(lower) {
             return true

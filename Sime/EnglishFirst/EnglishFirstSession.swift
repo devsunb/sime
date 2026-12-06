@@ -36,8 +36,6 @@ enum SessionAction: Equatable {
 final class EnglishFirstSession {
     /// Shift로 친 글자 바로 뒤의 Shift+Space는 Shift를 늦게 뗀 것으로 본다.
     static let shiftRolloverInterval: TimeInterval = 0.35
-    /// 이 토큰 뒤에는 다시 명령이 온다.
-    static let commandSeparators: Set<String> = ["|", "||", "&&", ";", "sudo"]
 
     private enum Boundary {
         case space
@@ -51,11 +49,8 @@ final class EnglishFirstSession {
     }
 
     let detector: EnglishFirstDetector
-    var isTerminal = false
 
     private(set) var token = ""
-    private var previous: TokenLanguage?
-    private var lineStart = true
     private var last: Committed?
     private var lastShiftedCharacterTime: TimeInterval?
 
@@ -63,29 +58,24 @@ final class EnglishFirstSession {
         self.detector = detector
     }
 
-    var context: EnglishFirstContext {
-        EnglishFirstContext(previous: previous, commandPosition: isTerminal && lineStart)
-    }
-
-    /// 지금 토큰을 확정하면 보일 글과, 그 글이 한글로 바뀐 것인지. 영어로 남을 때는 Shift+Space로 고를 한글을 보인다.
+    /// 지금 토큰을 확정하면 보일 글과, 그 글이 한글로 바뀐 것인지.
+    /// 영문으로 남는데 표준 두벌식으로 한글이 되는 토큰은 Shift+Space로 고를 한글을 보인다.
     func preview() -> (text: String, converts: Bool)? {
         guard !token.isEmpty else { return nil }
         let parsed = ParsedToken(token)
-        let verdict = detector.verdict(core: parsed.core, context: context)
+        let verdict = detector.verdict(core: parsed.core)
         if verdict.language == .hangul { return (verdict.render(parsed), true) }
-        let forced = detector.opposite(of: verdict, core: parsed.core)
-        // 표준 두벌식으로 한글이 되는데 사전이나 문맥 때문에 영어로 남는 토큰만 보인다
-        guard forced.language == .hangul,
-              StrictDubeol.isComplete(parsed.core) || EnglishFirstDetector.isJamoExpression(forced.hangul) else {
+        let next = detector.next(after: verdict, core: parsed.core)
+        let core = EnglishFirstDetector.undoShiftRollover(parsed.core)
+        guard next.language == .hangul,
+              StrictDubeol.isComplete(core) || EnglishFirstDetector.isJamoExpression(next.hangul) else {
             return nil
         }
-        return (forced.render(parsed), false)
+        return (next.render(parsed), false)
     }
 
     func reset() {
         token = ""
-        previous = nil
-        lineStart = true
         last = nil
         lastShiftedCharacterTime = nil
     }
@@ -105,35 +95,31 @@ final class EnglishFirstSession {
             reset()
             return .pass
         case let .enter(modifiers):
-            let action = commit(.enter(modifiers), opposite: false)
-            previous = nil
-            lineStart = true
+            let action = commit(.enter(modifiers), cycle: false)
             last = nil
             return action
         case let .tab(modifiers):
-            let action = commit(.tab(modifiers), opposite: false)
+            let action = commit(.tab(modifiers), cycle: false)
             last = nil
             return action
         case let .space(shift, time):
             let rollover = lastShiftedCharacterTime.map { time - $0 < Self.shiftRolloverInterval } ?? false
             lastShiftedCharacterTime = nil
-            guard shift, !rollover else { return commit(.space, opposite: false) }
-            if !token.isEmpty { return commit(.space, opposite: true) }
-            if let last { return flip(last) }
+            guard shift, !rollover else { return commit(.space, cycle: false) }
+            if !token.isEmpty { return commit(.space, cycle: true) }
+            if let last { return cycle(last) }
             return .pass
         }
     }
 
-    private func commit(_ boundary: Boundary, opposite: Bool) -> SessionAction {
+    private func commit(_ boundary: Boundary, cycle: Bool) -> SessionAction {
         guard !token.isEmpty else { return .pass }
         let typed = token
         let parsed = ParsedToken(typed)
-        var verdict = detector.verdict(core: parsed.core, context: context)
-        if opposite { verdict = detector.opposite(of: verdict, core: parsed.core) }
+        var verdict = detector.verdict(core: parsed.core)
+        if cycle { verdict = detector.next(after: verdict, core: parsed.core) }
 
         token = ""
-        remember(parsed, verdict)
-        lineStart = Self.commandSeparators.contains(typed)
         if case .space = boundary {
             last = Committed(token: parsed, verdict: verdict)
         } else {
@@ -141,7 +127,7 @@ final class EnglishFirstSession {
         }
 
         let (delete, insert) = Self.difference(from: typed, to: verdict.render(parsed))
-        if delete == 0, insert.isEmpty { return opposite ? .insert(" ") : .pass }
+        if delete == 0, insert.isEmpty { return cycle ? .insert(" ") : .pass }
         switch boundary {
         case .space: return .rewrite(delete: delete, insert: insert + " ", then: nil)
         case let .enter(modifiers): return .rewrite(delete: delete, insert: insert, then: .enter(modifiers))
@@ -149,24 +135,16 @@ final class EnglishFirstSession {
         }
     }
 
-    private func flip(_ committed: Committed) -> SessionAction {
-        let flipped = detector.opposite(of: committed.verdict, core: committed.token.core)
+    /// 확정한 바로 뒤 Shift+Space: 다음 차례의 판정으로 바꾼다.
+    private func cycle(_ committed: Committed) -> SessionAction {
+        let next = detector.next(after: committed.verdict, core: committed.token.core)
         let (delete, insert) = Self.difference(
             from: committed.verdict.render(committed.token) + " ",
-            to: flipped.render(committed.token) + " "
+            to: next.render(committed.token) + " "
         )
         guard delete > 0 || !insert.isEmpty else { return .pass }
-        last = Committed(token: committed.token, verdict: flipped)
-        remember(committed.token, flipped)
+        last = Committed(token: committed.token, verdict: next)
         return .rewrite(delete: delete, insert: insert, then: nil)
-    }
-
-    private func remember(_ token: ParsedToken, _ verdict: TokenVerdict) {
-        if verdict.language == .hangul {
-            previous = .hangul
-        } else if token.core.contains(where: { $0.isLetter }) {
-            previous = .english
-        }
     }
 
     /// 앞부분이 같은 만큼은 두고, 다른 부분만 지우고 다시 넣는다.
