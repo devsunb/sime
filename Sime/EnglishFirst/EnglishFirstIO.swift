@@ -101,6 +101,7 @@ final class KeystrokeRewriter {
         switch then {
         case let .enter(modifiers): post(Self.returnKeyCode, flags: Self.flags(modifiers))
         case let .tab(modifiers): post(Self.tabKeyCode, flags: Self.flags(modifiers))
+        case let .move(keyCode, modifiers): post(CGKeyCode(keyCode), flags: Self.flags(modifiers))
         case nil: break
         }
         replay(queued)
@@ -140,6 +141,8 @@ final class KeystrokeRewriter {
         if modifiers.contains(.option) { flags.insert(.maskAlternate) }
         if modifiers.contains(.control) { flags.insert(.maskControl) }
         if modifiers.contains(.command) { flags.insert(.maskCommand) }
+        if modifiers.contains(.function) { flags.insert(.maskSecondaryFn) }
+        if modifiers.contains(.numericPad) { flags.insert(.maskNumericPad) }
         return flags
     }
 

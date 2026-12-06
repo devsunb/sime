@@ -32,6 +32,9 @@ private enum KeyCode {
     static let f11: UInt16 = 0x67
     static let f12: UInt16 = 0x6F
 
+    /// 영문 우선 모드에서 치던 단어를 확정한 뒤 다시 보내는 이동 키
+    static let moveKeys: Set<UInt16> = [leftArrow, rightArrow, downArrow, upArrow, home, end, pageUp, pageDown]
+
     static let compositionKeys: Set<UInt16> = [
         escape, forwardDelete,
         leftArrow, rightArrow, downArrow, upArrow,
@@ -172,8 +175,9 @@ open class SimeInputController: IMKInputController {
 
         if isEnglishFirst {
             // 앱 메뉴가 먼저 가져가 handle에 오지 않는 단축키도 커서를 옮길 수 있으므로 토큰을 버린다
-            // Enter와 Tab은 수정키가 있어도 handle에서 경계로 다룬다(Shift/Opt+Enter 개행)
+            // Enter, Tab, 이동 키는 수정키가 있어도 handle에서 경계로 다룬다(Shift/Opt+Enter 개행, Shift+방향키 선택)
             let boundary = keyCode == KeyCode.enter || keyCode == KeyCode.keypadEnter || keyCode == KeyCode.tab
+                || KeyCode.moveKeys.contains(keyCode)
             let modified = flags.contains(.maskCommand) || flags.contains(.maskAlternate) || flags.contains(.maskControl)
             if !rewriter.isBusy, !boundary, KeyCode.compositionKeys.contains(keyCode) || modified {
                 resetEnglishFirst()
@@ -412,9 +416,12 @@ open class SimeInputController: IMKInputController {
         if flags.contains(.option) { modifiers.insert(.option) }
         if flags.contains(.control) { modifiers.insert(.control) }
         if flags.contains(.command) { modifiers.insert(.command) }
+        if flags.contains(.function) { modifiers.insert(.function) }
+        if flags.contains(.numericPad) { modifiers.insert(.numericPad) }
         switch event.keyCode {
-        case KeyCode.enter, KeyCode.keypadEnter: return .enter(modifiers)
-        case KeyCode.tab where !modifiers.contains(.command): return .tab(modifiers)
+        case let code where KeyCode.moveKeys.contains(code): return .move(code, modifiers)
+        case KeyCode.enter, KeyCode.keypadEnter: return .enter(modifiers.subtracting([.function, .numericPad]))
+        case KeyCode.tab where !modifiers.contains(.command): return .tab(modifiers.subtracting([.function, .numericPad]))
         default: break
         }
         if flags.contains(.command) || flags.contains(.option) || flags.contains(.control) { return .reset }
