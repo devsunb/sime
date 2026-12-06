@@ -288,8 +288,30 @@ final class EnglishFirstDetector {
         word.contains { $0.isUppercase && !shiftedKoreanKeys.contains($0) }
     }
 
-    func verdict(core: String, context: EnglishFirstContext) -> TokenVerdict {
-        guard !core.isEmpty else { return .english }
+    /// Shift를 늦게 떼서 Shift 자리(QWERTOP) 다음 키까지 대문자가 된 것을 소문자로 되돌린다(TKfkd -> Tkfkd).
+    /// Shift가 자모를 바꾸지 않는 키만 되돌린다.
+    static func undoShiftRollover(_ keys: String) -> String {
+        // 세 글자 이상 모두 대문자면 영어 약어로 본다(TODO, TLS)
+        if keys.count >= 3, keys == keys.uppercased() { return keys }
+        var chars = Array(keys)
+        var carrying = false
+        for i in chars.indices {
+            let ch = chars[i]
+            if shiftedKoreanKeys.contains(ch) {
+                carrying = true
+            } else if carrying, ch.isUppercase {
+                chars[i] = Character(ch.lowercased())
+                carrying = false
+            } else {
+                carrying = false
+            }
+        }
+        return String(chars)
+    }
+
+    func verdict(core typed: String, context: EnglishFirstContext) -> TokenVerdict {
+        guard !typed.isEmpty else { return .english }
+        let core = Self.undoShiftRollover(typed)
         if let expression = Self.punctuatedJamoExpressions[core], !context.commandPosition {
             return .hangul(expression)
         }
@@ -310,6 +332,7 @@ final class EnglishFirstDetector {
         }
         if !complete {
             if Self.isJamoExpression(composed.text) { return .hangul(composed.text) }
+            if let mixed = jamoRunBesideKorean(core, context: context) { return .hangul(mixed) }
             return split(core, wholeIsClean: false) ?? .english
         }
         if Self.isConventionalCase(core) {
@@ -331,11 +354,44 @@ final class EnglishFirstDetector {
         return .hangul(composed.text)
     }
 
-    /// 영어 뒤에 조사를 붙여 친 꼴(git은, PR을)을 찾는다. 긴 조사부터 본다.
+    /// 키를 되풀이한 자모 묶음(ㅋㅋ, ㅎㅎ, ㅠㅠ, ㅜㅜ)인지. 두 번 이상이어야 한다.
+    private static let jamoRunKeys: [Set<Character>] = [["z", "g", "Z", "G"], ["b", "B"], ["n", "N"]]
+
+    private static func isJamoRun(_ keys: String) -> Bool {
+        keys.count >= 2 && jamoRunKeys.contains { set in keys.allSatisfy(set.contains) }
+    }
+
+    /// 한글 단어 앞이나 뒤에 ㅋㅋ, ㅠㅠ 같은 자모 묶음을 붙여 친 꼴(좋다ㅋㅋ, ㅋㅋ진짜)이면 두 부분을 따로 조합한 글.
+    /// 한 번에 조합하면 받침이 넘어가(안녕ㅠㅠ -> 안녀유ㅠ) 따로 조합한다.
+    private func jamoRunBesideKorean(_ core: String, context: EnglishFirstContext) -> String? {
+        let chars = Array(core)
+        guard chars.count >= 3 else { return nil }
+        for cut in 1..<chars.count {
+            let head = String(chars[..<cut])
+            let tail = String(chars[cut...])
+            let runAfter = Self.isJamoRun(tail) && isPlainKorean(head, context: context)
+            let runBefore = Self.isJamoRun(head) && isPlainKorean(tail, context: context)
+            guard runAfter || runBefore,
+                  let first = composer.compose(head), let second = composer.compose(tail) else { continue }
+            return first.text + second.text
+        }
+        return nil
+    }
+
+    private func isPlainKorean(_ keys: String, context: EnglishFirstContext) -> Bool {
+        guard StrictDubeol.isComplete(keys) else { return false }
+        let verdict = verdict(core: keys, context: context)
+        return verdict.language == .hangul && verdict.keep == 0
+    }
+
+    /// 영어 뒤에 조사를 붙여 친 꼴(git은, PR을, z를)을 찾는다. 긴 조사부터 본다.
+    /// 전체가 한글로 읽히는 토큰은 앞부분이 세 글자 이상 영어 단어일 때만 나눈다.
     private func split(_ core: String, wholeIsClean: Bool) -> TokenVerdict? {
         let chars = Array(core)
-        guard chars.count >= 3, !lists.wholeWords.contains(core.lowercased()) else { return nil }
-        for keep in 2..<chars.count {
+        guard chars.count >= 2, !lists.wholeWords.contains(core.lowercased()) else { return nil }
+        let shortest = wholeIsClean ? 3 : 1
+        guard chars.count > shortest else { return nil }
+        for keep in shortest..<chars.count {
             let suffix = String(chars[keep...])
             guard lists.particleKeys.contains(suffix) else { continue }
             let prefix = String(chars[..<keep])

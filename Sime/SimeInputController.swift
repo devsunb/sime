@@ -172,8 +172,10 @@ open class SimeInputController: IMKInputController {
 
         if isEnglishFirst {
             // 앱 메뉴가 먼저 가져가 handle에 오지 않는 단축키도 커서를 옮길 수 있으므로 토큰을 버린다
+            // Enter와 Tab은 수정키가 있어도 handle에서 경계로 다룬다(Shift/Opt+Enter 개행)
+            let boundary = keyCode == KeyCode.enter || keyCode == KeyCode.keypadEnter || keyCode == KeyCode.tab
             let modified = flags.contains(.maskCommand) || flags.contains(.maskAlternate) || flags.contains(.maskControl)
-            if !rewriter.isBusy, KeyCode.compositionKeys.contains(keyCode) || modified {
+            if !rewriter.isBusy, !boundary, KeyCode.compositionKeys.contains(keyCode) || modified {
                 resetEnglishFirst()
             }
             return
@@ -399,11 +401,19 @@ open class SimeInputController: IMKInputController {
 
     private func sessionKey(for event: NSEvent) -> SessionKey {
         let flags = event.modifierFlags
+        var modifiers: KeyModifiers = []
+        if flags.contains(.shift) { modifiers.insert(.shift) }
+        if flags.contains(.option) { modifiers.insert(.option) }
+        if flags.contains(.control) { modifiers.insert(.control) }
+        if flags.contains(.command) { modifiers.insert(.command) }
+        switch event.keyCode {
+        case KeyCode.enter, KeyCode.keypadEnter: return .enter(modifiers)
+        case KeyCode.tab where !modifiers.contains(.command): return .tab(modifiers)
+        default: break
+        }
         if flags.contains(.command) || flags.contains(.option) || flags.contains(.control) { return .reset }
         let shift = flags.contains(.shift)
         switch event.keyCode {
-        case KeyCode.enter, KeyCode.keypadEnter: return .enter
-        case KeyCode.tab: return .tab
         case KeyCode.backspace: return .backspace
         case KeyCode.space: return .space(shift: shift, time: event.timestamp)
         default: break

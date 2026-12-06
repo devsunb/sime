@@ -4713,7 +4713,7 @@ to
 
 """#
 
-    /// 끝이 조사 키와 같지만 그 자체로 영어인 단어 1176개
+    /// 끝이 조사 키와 같지만 그 자체로 영어인 단어 1206개
     static let wholeWords = #"""
 aardvark
 ababdeh
@@ -4726,7 +4726,10 @@ acromyodi
 addy
 adnetwork
 adusk
+ady
 aefaldy
+afk
+afkd
 afridi
 afterbody
 aftermark
@@ -4762,8 +4765,10 @@ anybody
 arabiyeh
 arcady
 archelaus
+ark
 arrowy
 asarh
+ask
 asterisk
 attaleh
 attask
@@ -4855,6 +4860,7 @@ brightwork
 brisk
 broody
 brushwork
+bsms
 buddy
 buldaks
 bulwark
@@ -4884,6 +4890,8 @@ cask
 cassady
 catarrh
 catchwork
+cdl
+cdp
 ceragems
 chainwork
 chandi
@@ -4954,6 +4962,7 @@ daverdy
 dawdy
 daymark
 daywork
+ddp
 debark
 deedy
 dehusk
@@ -4994,6 +5003,7 @@ dyaus
 earmark
 earthwork
 eddy
+edms
 effendi
 elbowy
 embark
@@ -5007,6 +5017,7 @@ enjeopardy
 enmask
 epanody
 erdvark
+esms
 estmark
 euploidy
 everybody
@@ -5022,6 +5033,7 @@ fancywork
 fanwork
 farmyardy
 fauvisms
+fdms
 featherwork
 feedy
 feltwork
@@ -5079,6 +5091,8 @@ garnetwork
 gastrodisk
 gatchwork
 gaudy
+gaus
+gdi
 gedecktwork
 gemwork
 gewgawy
@@ -5111,6 +5125,7 @@ grottowork
 groundwork
 groundy
 grundy
+gsk
 guesswork
 gundi
 gundy
@@ -5159,6 +5174,7 @@ houndy
 housemaidy
 housework
 howdy
+hsk
 hundi
 hundredwork
 husk
@@ -5170,6 +5186,7 @@ hypogeiody
 hypoploidy
 ibdp
 icework
+iems
 imbark
 immask
 impark
@@ -5180,6 +5197,7 @@ interbody
 interpark
 interwork
 inwork
+irk
 ironbark
 ironwork
 islandy
@@ -5189,6 +5207,7 @@ jaborandi
 jady
 jandi
 jawy
+jdms
 jeopardy
 jerk
 jewy
@@ -5199,6 +5218,7 @@ judy
 kaffiyeh
 kakaowork
 kaneh
+kdl
 keleh
 kenareh
 kenmark
@@ -5350,6 +5370,8 @@ octaploidy
 octapody
 octoploidy
 odalisk
+odms
+oems
 oenomaus
 ondy
 openwork
@@ -5475,6 +5497,7 @@ rambeh
 ramroddy
 randy
 rangework
+rdl
 ready
 reask
 recork
@@ -5483,6 +5506,7 @@ redisembark
 reedwork
 reedy
 reesk
+reh
 reichsmark
 reimbark
 reimbody
@@ -5696,6 +5720,8 @@ task
 taskwork
 tautopody
 taxeopody
+tdi
+tdp
 teamwork
 teddy
 teems
@@ -5759,6 +5785,8 @@ twaddy
 tweedy
 twirk
 twitlark
+udi
+udp
 umask
 unark
 unasterisk
@@ -5833,6 +5861,7 @@ watchwork
 watermark
 waterwork
 wattlework
+waus
 wavemark
 waxwork
 waymark
@@ -5842,6 +5871,7 @@ weedy
 wendi
 wendy
 wework
+wfh
 wheelwork
 whipcordy
 whirlwindy

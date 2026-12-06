@@ -97,8 +97,8 @@ final class KeystrokeRewriter {
     private func finish(text: String, then: BoundaryKey?, client: IMKTextInput, queued: [QueuedKey]) {
         client.insertText(text, replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
         switch then {
-        case .enter: post(Self.returnKeyCode)
-        case .tab: post(Self.tabKeyCode)
+        case let .enter(modifiers): post(Self.returnKeyCode, flags: Self.flags(modifiers))
+        case let .tab(modifiers): post(Self.tabKeyCode, flags: Self.flags(modifiers))
         case nil: break
         }
         replay(queued)
@@ -130,6 +130,15 @@ final class KeystrokeRewriter {
             event.flags = flags
             event.post(tap: .cghidEventTap)
         }
+    }
+
+    private static func flags(_ modifiers: KeyModifiers) -> CGEventFlags {
+        var flags: CGEventFlags = []
+        if modifiers.contains(.shift) { flags.insert(.maskShift) }
+        if modifiers.contains(.option) { flags.insert(.maskAlternate) }
+        if modifiers.contains(.control) { flags.insert(.maskControl) }
+        if modifiers.contains(.command) { flags.insert(.maskCommand) }
+        return flags
     }
 
     private static func flags(_ modifiers: NSEvent.ModifierFlags) -> CGEventFlags {

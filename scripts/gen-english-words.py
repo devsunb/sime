@@ -200,7 +200,7 @@ def main():
     # 영어 단어 가운데 끝이 조사 키와 같은 것(mark = ma + 가). 조사 분리를 하지 않는다.
     whole_words = set()
     for w in core | {x for x in read_words('/usr/share/dict/words') if len(x) >= 3}:
-        if any(w[i:] in particle_keys for i in range(2, len(w))):
+        if any(w[i:] in particle_keys for i in range(1, len(w))):
             whole_words.add(w)
 
     split_block = set()

@@ -81,6 +81,29 @@ final class EnglishFirstDetectorTests: XCTestCase {
         XCTAssertEqual(verdict("nvimdptj"), .hangul("에서", keep: 4))
     }
 
+    func testSingleLetterBeforeParticle() {
+        XCTAssertEqual(verdict("zfmf"), .hangul("를", keep: 1))
+        XCTAssertEqual(verdict("cdlrh"), .hangul("이고", keep: 1))
+        XCTAssertEqual(verdict("isms"), .hangul("는", keep: 1))
+    }
+
+    func testShiftRolloverInsideWord() {
+        XCTAssertEqual(verdict("TKfkd"), .hangul("싸랑"))
+        XCTAssertEqual(verdict("goTDj"), .hangul("했어"))
+        XCTAssertEqual(verdict("TL"), .hangul("씨"))
+        XCTAssertEqual(verdict("AI"), .english)
+        XCTAssertEqual(verdict("TLS"), .english)
+        XCTAssertEqual(verdict("GitHub"), .english)
+    }
+
+    func testJamoRunBesideKorean() {
+        XCTAssertEqual(verdict("whgekzzz"), .hangul("좋다ㅋㅋㅋ"))
+        XCTAssertEqual(verdict("zzwlsWk"), .hangul("ㅋㅋ진짜"))
+        XCTAssertEqual(verdict("dkssudbb"), .hangul("안녕ㅠㅠ"))
+        XCTAssertEqual(verdict("sun"), .english)
+        XCTAssertEqual(verdict("buzz"), .english)
+    }
+
     func testUserLists() {
         detector.lists.userEnglish = ["dot"]
         detector.lists.userHangul = ["the"]
@@ -147,9 +170,18 @@ final class EnglishFirstSessionTests: XCTestCase {
 
     func testEnterAndTabConvertBeforeSendingKey() {
         type("dkssud")
-        XCTAssertEqual(session.handle(.enter), .rewrite(delete: 6, insert: "안녕", then: .enter))
+        XCTAssertEqual(session.handle(.enter([])), .rewrite(delete: 6, insert: "안녕", then: .enter([])))
         type("dkssud")
-        XCTAssertEqual(session.handle(.tab), .rewrite(delete: 6, insert: "안녕", then: .tab))
+        XCTAssertEqual(session.handle(.tab([])), .rewrite(delete: 6, insert: "안녕", then: .tab([])))
+    }
+
+    func testModifiedEnterKeepsModifiers() {
+        type("dkssud")
+        XCTAssertEqual(session.handle(.enter(.shift)), .rewrite(delete: 6, insert: "안녕", then: .enter(.shift)))
+        type("dkssud")
+        XCTAssertEqual(session.handle(.enter(.option)), .rewrite(delete: 6, insert: "안녕", then: .enter(.option)))
+        type("ls")
+        XCTAssertEqual(session.handle(.enter(.shift)), .pass)
     }
 
     func testPunctuationAroundToken() {
@@ -217,7 +249,7 @@ final class EnglishFirstSessionTests: XCTestCase {
         XCTAssertEqual(space(), .pass)
         type("rm")
         XCTAssertEqual(space(), .pass)
-        _ = session.handle(.enter)
+        _ = session.handle(.enter([]))
         type("ls")
         _ = space()
         type("|")
@@ -236,7 +268,7 @@ final class EnglishFirstSessionTests: XCTestCase {
     func testEnglishContextKeepsShortWords() {
         type("go")
         XCTAssertEqual(space(), .rewrite(delete: 2, insert: "해 ", then: nil))
-        _ = session.handle(.enter)
+        _ = session.handle(.enter([]))
         type("want")
         _ = space()
         type("to")
