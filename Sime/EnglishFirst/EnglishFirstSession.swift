@@ -1,15 +1,24 @@
 import Foundation
 
+struct KeyModifiers: OptionSet, Equatable {
+    let rawValue: Int
+    static let shift = KeyModifiers(rawValue: 1 << 0)
+    static let option = KeyModifiers(rawValue: 1 << 1)
+    static let control = KeyModifiers(rawValue: 1 << 2)
+    static let command = KeyModifiers(rawValue: 1 << 3)
+}
+
+/// 한글로 바꾼 뒤 앱에 보낼 경계 키. 누른 수정키를 그대로 실어 보낸다(Shift+Enter 개행 등).
 enum BoundaryKey: Equatable {
-    case enter
-    case tab
+    case enter(KeyModifiers)
+    case tab(KeyModifiers)
 }
 
 enum SessionKey: Equatable {
     case character(Character, shift: Bool, time: TimeInterval)
     case space(shift: Bool, time: TimeInterval)
-    case enter
-    case tab
+    case enter(KeyModifiers)
+    case tab(KeyModifiers)
     case backspace
     case reset
 }
@@ -32,8 +41,8 @@ final class EnglishFirstSession {
 
     private enum Boundary {
         case space
-        case enter
-        case tab
+        case enter(KeyModifiers)
+        case tab(KeyModifiers)
     }
 
     private struct Committed {
@@ -95,14 +104,14 @@ final class EnglishFirstSession {
         case .reset:
             reset()
             return .pass
-        case .enter:
-            let action = commit(.enter, opposite: false)
+        case let .enter(modifiers):
+            let action = commit(.enter(modifiers), opposite: false)
             previous = nil
             lineStart = true
             last = nil
             return action
-        case .tab:
-            let action = commit(.tab, opposite: false)
+        case let .tab(modifiers):
+            let action = commit(.tab(modifiers), opposite: false)
             last = nil
             return action
         case let .space(shift, time):
@@ -125,14 +134,18 @@ final class EnglishFirstSession {
         token = ""
         remember(parsed, verdict)
         lineStart = Self.commandSeparators.contains(typed)
-        last = boundary == .space ? Committed(token: parsed, verdict: verdict) : nil
+        if case .space = boundary {
+            last = Committed(token: parsed, verdict: verdict)
+        } else {
+            last = nil
+        }
 
         let (delete, insert) = Self.difference(from: typed, to: verdict.render(parsed))
         if delete == 0, insert.isEmpty { return opposite ? .insert(" ") : .pass }
         switch boundary {
         case .space: return .rewrite(delete: delete, insert: insert + " ", then: nil)
-        case .enter: return .rewrite(delete: delete, insert: insert, then: .enter)
-        case .tab: return .rewrite(delete: delete, insert: insert, then: .tab)
+        case let .enter(modifiers): return .rewrite(delete: delete, insert: insert, then: .enter(modifiers))
+        case let .tab(modifiers): return .rewrite(delete: delete, insert: insert, then: .tab(modifiers))
         }
     }
 
