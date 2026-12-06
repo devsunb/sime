@@ -6,12 +6,17 @@ struct KeyModifiers: OptionSet, Equatable {
     static let option = KeyModifiers(rawValue: 1 << 1)
     static let control = KeyModifiers(rawValue: 1 << 2)
     static let command = KeyModifiers(rawValue: 1 << 3)
+    /// 방향키, Home/End 같은 기능 키가 하드웨어에서 함께 싣고 오는 표시
+    static let function = KeyModifiers(rawValue: 1 << 4)
+    static let numericPad = KeyModifiers(rawValue: 1 << 5)
 }
 
 /// 한글로 바꾼 뒤 앱에 보낼 경계 키. 누른 수정키를 그대로 실어 보낸다(Shift+Enter 개행 등).
 enum BoundaryKey: Equatable {
     case enter(KeyModifiers)
     case tab(KeyModifiers)
+    /// 방향키, Home/End, Page Up/Down. 키 코드를 그대로 다시 보낸다.
+    case move(UInt16, KeyModifiers)
 }
 
 enum SessionKey: Equatable {
@@ -19,6 +24,7 @@ enum SessionKey: Equatable {
     case space(shift: Bool, time: TimeInterval)
     case enter(KeyModifiers)
     case tab(KeyModifiers)
+    case move(UInt16, KeyModifiers)
     case backspace
     case reset
 }
@@ -41,6 +47,7 @@ final class EnglishFirstSession {
         case space
         case enter(KeyModifiers)
         case tab(KeyModifiers)
+        case move(UInt16, KeyModifiers)
     }
 
     private struct Committed {
@@ -102,6 +109,10 @@ final class EnglishFirstSession {
             let action = commit(.tab(modifiers), cycle: false)
             last = nil
             return action
+        case let .move(keyCode, modifiers):
+            let action = commit(.move(keyCode, modifiers), cycle: false)
+            reset()
+            return action
         case let .space(shift, time):
             let rollover = lastShiftedCharacterTime.map { time - $0 < Self.shiftRolloverInterval } ?? false
             lastShiftedCharacterTime = nil
@@ -132,6 +143,7 @@ final class EnglishFirstSession {
         case .space: return .rewrite(delete: delete, insert: insert + " ", then: nil)
         case let .enter(modifiers): return .rewrite(delete: delete, insert: insert, then: .enter(modifiers))
         case let .tab(modifiers): return .rewrite(delete: delete, insert: insert, then: .tab(modifiers))
+        case let .move(keyCode, modifiers): return .rewrite(delete: delete, insert: insert, then: .move(keyCode, modifiers))
         }
     }
 
