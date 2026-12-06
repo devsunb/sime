@@ -18,11 +18,17 @@ final class OptHandler: NSObject {
 
     private static let suiteName = "dev.sunb.inputmethod.sime"
 
-    private enum Keys {
+    enum Keys {
         static let keyboard = "keyboard"
         static let processOnKeyUp = "processOnKeyUp"
         static let dubeolDouble = "dubeolDouble"
         static let inputDeltaThreshold = "inputDeltaThreshold"
+        static let preview = "preview"
+        static let englishWords = "englishWords"
+        static let hangulWords = "hangulWords"
+        static let commands = "commands"
+        static let commandDirs = "commandDirs"
+        static let terminalApps = "terminalApps"
     }
 
     // MARK: - Properties
@@ -59,7 +65,8 @@ final class OptHandler: NSObject {
             Keys.keyboard: 0,
             Keys.processOnKeyUp: 0,
             Keys.dubeolDouble: 0,
-            Keys.inputDeltaThreshold: 150
+            Keys.inputDeltaThreshold: 150,
+            Keys.preview: 1
         ])
     }
 
@@ -75,6 +82,18 @@ final class OptHandler: NSObject {
         defaults.addObserver(self, forKeyPath: Keys.processOnKeyUp, options: [.new], context: nil)
         defaults.addObserver(self, forKeyPath: Keys.dubeolDouble, options: [.new], context: nil)
         defaults.addObserver(self, forKeyPath: Keys.inputDeltaThreshold, options: [.new], context: nil)
+    }
+
+    // MARK: - English First
+
+    /// 영문 우선 모드의 미리보기 창을 보일지. 바꾸면 다음 키부터 반영된다.
+    var previewEnabled: Bool {
+        defaults.integer(forKey: Keys.preview) != 0
+    }
+
+    /// 문자열 배열 설정. 입력기를 다시 고를 때(다른 창으로 옮길 때) 다시 읽는다.
+    func stringList(_ key: String) -> [String] {
+        defaults.stringArray(forKey: key) ?? []
     }
 
     // MARK: - KVO

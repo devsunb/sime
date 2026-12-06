@@ -5,6 +5,8 @@ import Foundation
 enum KeyboardKind: Int {
     case dubeol = 0
     case semoi = 1
+    /// 영문으로 바로 치고, 두벌식 한글로 읽히는 단어만 경계에서 한글로 바꾼다.
+    case englishFirst = 2
 }
 
 // MARK: - KeyboardType
