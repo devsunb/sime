@@ -2,17 +2,14 @@ import XCTest
 
 final class EnglishFirstDetectorTests: XCTestCase {
     private var detector: EnglishFirstDetector!
-    private let free = EnglishFirstContext(previous: nil, commandPosition: false)
 
     override func setUp() {
         super.setUp()
-        var lists = EnglishFirstLists.builtin
-        lists.commands = ["rm", "dd", "cc", "go"]
-        detector = EnglishFirstDetector(lists: lists)
+        detector = EnglishFirstDetector(lists: .builtin)
     }
 
-    private func verdict(_ core: String, _ context: EnglishFirstContext? = nil) -> TokenVerdict {
-        detector.verdict(core: core, context: context ?? free)
+    private func verdict(_ core: String) -> TokenVerdict {
+        detector.verdict(core: core)
     }
 
     func testKoreanWordsBecomeHangul() {
@@ -34,6 +31,16 @@ final class EnglishFirstDetectorTests: XCTestCase {
         }
     }
 
+    func testFixedCollisionWords() {
+        for word in ["did", "cp", "du", "gh", "sh"] {
+            XCTAssertEqual(verdict(word), .english, word)
+        }
+        let korean = ["rm": "그", "to": "새", "so": "내", "go": "해", "god": "행", "dir": "약", "cmd": "층", "cls": "친"]
+        for (keys, hangul) in korean {
+            XCTAssertEqual(verdict(keys), .hangul(hangul), keys)
+        }
+    }
+
     func testConventionalUppercaseStaysEnglish() {
         XCTAssertEqual(verdict("AI"), .english)
         XCTAssertEqual(verdict("Cmd"), .english)
@@ -47,31 +54,14 @@ final class EnglishFirstDetectorTests: XCTestCase {
 
     func testJamoExpressions() {
         let expected = [
-            "zzz": "ㅋㅋㅋ", "gg": "ㅎㅎ", "dd": "ㅇㅇ", "qq": "ㅂㅂ", "ee": "ㄷㄷ", "rr": "ㄱㄱ", "ss": "ㄴㄴ",
+            "zzz": "ㅋㅋㅋ", "zzzzzzzzzzzzzzzzzzzz": "ㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋ",
+            "gg": "ㅎㅎ", "dd": "ㅇㅇ", "qq": "ㅂㅂ", "ee": "ㄷㄷ", "rr": "ㄱㄱ", "ss": "ㄴㄴ",
             "fd": "ㄹㅇ", "xx": "ㅌㅌ", "cc": "ㅊㅊ", "gd": "ㅎㅇ", "nn": "ㅜㅜ", "bb": "ㅠㅠ", "nmn": "ㅜㅡㅜ",
             "n.n": "ㅜ.ㅜ", "zzgg": "ㅋㅋㅎㅎ",
         ]
         for (keys, jamo) in expected {
             XCTAssertEqual(verdict(keys), .hangul(jamo), keys)
         }
-    }
-
-    func testCommandPositionKeepsCommands() {
-        let command = EnglishFirstContext(previous: nil, commandPosition: true)
-        XCTAssertEqual(verdict("rm", command), .english)
-        XCTAssertEqual(verdict("dd", command), .english)
-        XCTAssertEqual(verdict("cc", command), .english)
-        XCTAssertEqual(verdict("dkssud", command), .hangul("안녕"))
-    }
-
-    func testAmbiguousWordsFollowPreviousLanguage() {
-        XCTAssertEqual(verdict("rm"), .hangul("그"))
-        XCTAssertEqual(verdict("to"), .hangul("새"))
-        let afterEnglish = EnglishFirstContext(previous: .english, commandPosition: false)
-        XCTAssertEqual(verdict("rm", afterEnglish), .english)
-        XCTAssertEqual(verdict("to", afterEnglish), .english)
-        let afterHangul = EnglishFirstContext(previous: .hangul, commandPosition: false)
-        XCTAssertEqual(verdict("to", afterHangul), .hangul("새"))
     }
 
     func testParticleAfterEnglish() {
@@ -85,6 +75,7 @@ final class EnglishFirstDetectorTests: XCTestCase {
         XCTAssertEqual(verdict("zfmf"), .hangul("를", keep: 1))
         XCTAssertEqual(verdict("cdlrh"), .hangul("이고", keep: 1))
         XCTAssertEqual(verdict("isms"), .hangul("는", keep: 1))
+        XCTAssertEqual(verdict("ask"), .english)
     }
 
     func testShiftRolloverInsideWord() {
@@ -93,6 +84,7 @@ final class EnglishFirstDetectorTests: XCTestCase {
         XCTAssertEqual(verdict("TL"), .hangul("씨"))
         XCTAssertEqual(verdict("AI"), .english)
         XCTAssertEqual(verdict("TLS"), .english)
+        XCTAssertEqual(verdict("TODO"), .english)
         XCTAssertEqual(verdict("GitHub"), .english)
     }
 
@@ -111,22 +103,23 @@ final class EnglishFirstDetectorTests: XCTestCase {
         XCTAssertEqual(verdict("the"), .hangul("솓"))
     }
 
-    func testOpposite() {
-        XCTAssertEqual(detector.opposite(of: .english, core: "ls"), .hangul("니"))
-        XCTAssertEqual(detector.opposite(of: .english, core: "cd"), .hangul("ㅊㅇ"))
-        XCTAssertEqual(detector.opposite(of: .hangul("안녕"), core: "dkssud"), .english)
-        XCTAssertEqual(detector.opposite(of: .english, core: "a/b"), .english)
+    func testCandidatesCycle() {
+        XCTAssertEqual(detector.candidates(core: "ask"), [.english, .hangul("나", keep: 1), .hangul("ㅁ나")])
+        XCTAssertEqual(detector.next(after: .english, core: "ask"), .hangul("나", keep: 1))
+        XCTAssertEqual(detector.next(after: .hangul("나", keep: 1), core: "ask"), .hangul("ㅁ나"))
+        XCTAssertEqual(detector.next(after: .hangul("ㅁ나"), core: "ask"), .english)
+        XCTAssertEqual(detector.next(after: .hangul("안녕"), core: "dkssud"), .english)
+        XCTAssertEqual(detector.next(after: .english, core: "ls"), .hangul("니"))
+        XCTAssertEqual(detector.next(after: .english, core: "a/b"), .english)
     }
 
     func testStrictDubeol() {
-        for keys in ["dkssud", "rkatkgkqslek", "goTek", "dhksfy", "tkfkadl", "rk", "dfr"] {
-            XCTAssertEqual(StrictDubeol.isComplete(keys), keys != "dfr", keys)
+        for keys in ["dkssud", "rkatkgkqslek", "goTek", "dhksfy", "tkfkadl", "rk", "dlfr", "ekfrdl"] {
+            XCTAssertTrue(StrictDubeol.isComplete(keys), keys)
         }
-        for keys in ["ls", "cd", "z", "nvim", "kd", "rr", "", "a1"] {
+        for keys in ["ls", "cd", "z", "nvim", "kd", "rr", "", "a1", "dfr"] {
             XCTAssertFalse(StrictDubeol.isComplete(keys), keys)
         }
-        XCTAssertTrue(StrictDubeol.isComplete("dlfr"))
-        XCTAssertTrue(StrictDubeol.isComplete("ekfrdl"))
     }
 
     func testParsedToken() {
@@ -142,9 +135,7 @@ final class EnglishFirstSessionTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
-        var lists = EnglishFirstLists.builtin
-        lists.commands = ["rm", "ls"]
-        session = EnglishFirstSession(detector: EnglishFirstDetector(lists: lists))
+        session = EnglishFirstSession(detector: EnglishFirstDetector(lists: .builtin))
     }
 
     private func type(_ text: String, at time: TimeInterval = 0) {
@@ -165,7 +156,7 @@ final class EnglishFirstSessionTests: XCTestCase {
     func testEnglishPassesThrough() {
         type("ls")
         XCTAssertEqual(space(), .pass)
-        XCTAssertEqual(session.handle(.space(shift: false, time: 11)), .pass)
+        XCTAssertEqual(space(at: 11), .pass)
     }
 
     func testEnterAndTabConvertBeforeSendingKey() {
@@ -196,18 +187,28 @@ final class EnglishFirstSessionTests: XCTestCase {
         XCTAssertEqual(space(), .rewrite(delete: 3, insert: "은 ", then: nil))
     }
 
-    func testShiftSpaceFlipsLastToken() {
+    func testShiftSpaceCyclesLastToken() {
         type("dkssud")
         _ = space()
         XCTAssertEqual(space(shift: true, at: 11), .rewrite(delete: 3, insert: "dkssud ", then: nil))
         XCTAssertEqual(space(shift: true, at: 12), .rewrite(delete: 7, insert: "안녕 ", then: nil))
     }
 
-    func testShiftSpaceCommitsOppositeOfCurrentToken() {
+    func testShiftSpaceCyclesThroughParticleSplit() {
+        type("ask")
+        XCTAssertEqual(space(), .pass)
+        XCTAssertEqual(space(shift: true, at: 11), .rewrite(delete: 3, insert: "나 ", then: nil))
+        XCTAssertEqual(space(shift: true, at: 12), .rewrite(delete: 3, insert: "ㅁ나 ", then: nil))
+        XCTAssertEqual(space(shift: true, at: 13), .rewrite(delete: 3, insert: "ask ", then: nil))
+    }
+
+    func testShiftSpaceCommitsNextCandidateOfCurrentToken() {
         type("dkssud")
         XCTAssertEqual(space(shift: true), .insert(" "))
         type("ls")
         XCTAssertEqual(space(shift: true), .rewrite(delete: 2, insert: "니 ", then: nil))
+        type("ask")
+        XCTAssertEqual(space(shift: true), .rewrite(delete: 2, insert: "나 ", then: nil))
     }
 
     func testShiftSpaceWithNothingPasses() {
@@ -243,35 +244,12 @@ final class EnglishFirstSessionTests: XCTestCase {
         XCTAssertNil(session.preview())
     }
 
-    func testCommandPositionInTerminal() {
-        session.isTerminal = true
-        type("rm")
-        XCTAssertEqual(space(), .pass)
-        type("rm")
-        XCTAssertEqual(space(), .pass)
-        _ = session.handle(.enter([]))
-        type("ls")
-        _ = space()
-        type("|")
-        _ = space()
-        type("rm")
-        XCTAssertEqual(space(), .pass)
-    }
-
-    func testOutsideTerminalAmbiguousWordIsHangul() {
+    func testSameRuleEverywhere() {
         type("rm")
         XCTAssertEqual(space(), .rewrite(delete: 2, insert: "그 ", then: nil))
-        type("tkfkadl")
-        XCTAssertEqual(space(), .rewrite(delete: 7, insert: "사람이 ", then: nil))
-    }
-
-    func testEnglishContextKeepsShortWords() {
-        type("go")
-        XCTAssertEqual(space(), .rewrite(delete: 2, insert: "해 ", then: nil))
-        _ = session.handle(.enter([]))
-        type("want")
-        _ = space()
         type("to")
+        XCTAssertEqual(space(), .rewrite(delete: 2, insert: "새 ", then: nil))
+        type("cp")
         XCTAssertEqual(space(), .pass)
     }
 }
