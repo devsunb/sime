@@ -3,7 +3,7 @@
 // Browne, Culligan & Phillips), HaneulKeyboard english_supplement (Apache-2.0).
 
 enum EnglishWordList {
-    /// 두벌식으로 완성 음절이 되는 영어 단어 4692개
+    /// 두벌식으로 완성 음절이 되는 영어 단어 4687개
     static let english = #"""
 ababdeh
 abaciscus
@@ -1307,7 +1307,6 @@ coxitis
 coxy
 cozen
 cozy
-cp
 cpc
 cpv
 cuchan
@@ -1495,7 +1494,6 @@ dicrotism
 dictic
 dicycle
 dicyema
-did
 diddle
 diddy
 didepsid
@@ -1795,7 +1793,6 @@ dozend
 dozens
 dozenth
 dozy
-du
 duadic
 dual
 duala
@@ -2499,7 +2496,6 @@ futurisms
 futuristic
 futurity
 fuzzy
-gh
 ghafir
 ghan
 ghana
@@ -3104,7 +3100,6 @@ ryzend
 ryzens
 sbc
 sbs
-sh
 shab
 shaban
 shabash
@@ -4699,9 +4694,9 @@ zyryan
 zythem
 """#
 
-    /// 한국어 어절의 앞부분과 같아 조사 분리에 쓰지 않는 단어 1개
+    /// 한국어 어절의 앞부분과 같아 조사 분리에 쓰지 않는 단어 0개
     static let splitBlock = #"""
-did
+
 """#
 
     /// 끝이 조사 키와 같지만 그 자체로 영어인 단어 1206개
@@ -5994,5 +5989,25 @@ sms
 whck
 wlaks
 wy
+"""#
+
+    /// 옆 단어가 한글이면 한글, 아니면 영문으로 두는 단어 16개
+    static let contextWords = #"""
+cc
+cls
+cmd
+cp
+dd
+did
+dir
+du
+fd
+gh
+go
+god
+rm
+sh
+so
+to
 """#
 }

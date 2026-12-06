@@ -151,6 +151,7 @@ struct EnglishFirstLists {
     var splitBlock: Set<String>
     var wholeWords: Set<String>
     var particleKeys: Set<String>
+    var contextWords: Set<String>
     var userEnglish: Set<String> = []
     var userHangul: Set<String> = []
 
@@ -162,7 +163,8 @@ struct EnglishFirstLists {
         english: words(EnglishWordList.english),
         splitBlock: words(EnglishWordList.splitBlock),
         wholeWords: words(EnglishWordList.wholeWords),
-        particleKeys: words(EnglishWordList.particleKeys)
+        particleKeys: words(EnglishWordList.particleKeys),
+        contextWords: words(EnglishWordList.contextWords)
     )
 
     /// 기본 목록에 사용자 설정(defaults)을 더한다.
@@ -271,6 +273,18 @@ final class EnglishFirstDetector {
         }
         if Self.isConventionalCase(core), lists.english.contains(lower) { return .english }
         return split(core, wholeIsClean: true) ?? .hangul(composed.text)
+    }
+
+    /// 옆 단어로 정하는 단어(rm, go, dd 등)인지. 사용자 목록에 넣은 단어는 그 목록을 따른다.
+    func isContextWord(_ core: String) -> Bool {
+        lists.contextWords.contains(core)
+            && !lists.userEnglish.contains(core) && !lists.userHangul.contains(core)
+    }
+
+    /// 옆 단어로 정하는 단어의 판정
+    func contextVerdict(core: String, hangul: Bool) -> TokenVerdict {
+        guard hangul, let composed = composer.compose(core) else { return .english }
+        return .hangul(composed.text)
     }
 
     /// Shift+Space로 돌아가며 고를 판정들. 영문, 영어+조사, 자모 묶음을 붙인 한글, 전체 한글 순이다.

@@ -434,6 +434,11 @@ open class SimeInputController: IMKInputController {
         guard !KeyCode.compositionKeys.contains(event.keyCode),
               let ascii = toAscii(event.keyCode, flags), ascii.count == 1, let ch = ascii.first,
               ch != "\t", ch != " " else { return .reset }
+        // Espanso처럼 다른 프로그램이 글을 키 이벤트로 넣으면 키 코드와 글자가 다르다. 그 글은 단어로 보지 않는다.
+        if let characters = event.characters, characters.lowercased() != ascii.lowercased() {
+            Log.shared.debug("[EnglishFirst] 키 코드와 글자가 다른 입력, 단어를 버림")
+            return .reset
+        }
         return .character(ch, shift: shift, time: event.timestamp)
     }
 

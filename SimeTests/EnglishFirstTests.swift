@@ -31,14 +31,18 @@ final class EnglishFirstDetectorTests: XCTestCase {
         }
     }
 
-    func testFixedCollisionWords() {
-        for word in ["did", "cp", "du", "gh", "sh"] {
-            XCTAssertEqual(verdict(word), .english, word)
-        }
-        let korean = ["rm": "그", "to": "새", "so": "내", "go": "해", "god": "행", "dir": "약", "cmd": "층", "cls": "친"]
+    func testContextWords() {
+        let korean = ["rm": "그", "to": "새", "so": "내", "go": "해", "god": "행", "dir": "약", "cmd": "층", "cls": "친",
+                      "did": "양", "cp": "체", "du": "여", "gh": "호", "sh": "노", "dd": "ㅇㅇ", "cc": "ㅊㅊ", "fd": "ㄹㅇ"]
         for (keys, hangul) in korean {
-            XCTAssertEqual(verdict(keys), .hangul(hangul), keys)
+            XCTAssertTrue(detector.isContextWord(keys), keys)
+            XCTAssertEqual(detector.contextVerdict(core: keys, hangul: true), .hangul(hangul), keys)
+            XCTAssertEqual(detector.contextVerdict(core: keys, hangul: false), .english, keys)
         }
+        XCTAssertFalse(detector.isContextWord("Go"))
+        XCTAssertFalse(detector.isContextWord("ls"))
+        detector.lists.userEnglish = ["rm"]
+        XCTAssertFalse(detector.isContextWord("rm"))
     }
 
     func testConventionalUppercaseStaysEnglish() {
@@ -257,12 +261,64 @@ final class EnglishFirstSessionTests: XCTestCase {
         XCTAssertNil(session.preview())
     }
 
-    func testSameRuleEverywhere() {
+    func testContextWordFollowsNextWord() {
         type("rm")
-        XCTAssertEqual(space(), .rewrite(delete: 2, insert: "그 ", then: nil))
-        type("to")
-        XCTAssertEqual(space(), .rewrite(delete: 2, insert: "새 ", then: nil))
-        type("cp")
         XCTAssertEqual(space(), .pass)
+        type("-rf")
+        XCTAssertEqual(space(), .pass)
+        _ = session.handle(.reset)
+        type("rm")
+        XCTAssertEqual(session.preview()?.text, "그")
+        XCTAssertEqual(session.preview()?.converts, false)
+        XCTAssertEqual(space(), .pass)
+        type("vkdlf")
+        XCTAssertEqual(space(), .rewrite(delete: 8, insert: "그 파일 ", then: nil))
+        type("go")
+        XCTAssertEqual(space(), .rewrite(delete: 2, insert: "해 ", then: nil))
+    }
+
+    func testContextWordFollowsPreviousWord() {
+        type("dlrj")
+        _ = space()
+        type("go")
+        XCTAssertEqual(session.preview()?.converts, true)
+        XCTAssertEqual(session.handle(.enter([])), .rewrite(delete: 2, insert: "해", then: .enter([])))
+        type("go")
+        XCTAssertEqual(session.handle(.enter([])), .pass)
+        type("git")
+        _ = space()
+        type("to")
+        XCTAssertEqual(space(), .pass)
+        type("origin")
+        XCTAssertEqual(space(), .pass)
+    }
+
+    func testContextWordBeforeNextWordWithEnter() {
+        type("go")
+        _ = space()
+        type("qhk")
+        XCTAssertEqual(session.handle(.enter([])), .rewrite(delete: 6, insert: "해 봐", then: .enter([])))
+    }
+
+    func testShiftSpaceDecidesPendingContextWord() {
+        type("rm")
+        _ = space()
+        XCTAssertEqual(space(shift: true, at: 11), .rewrite(delete: 3, insert: "그 ", then: nil))
+        type("vkdlf")
+        XCTAssertEqual(space(at: 12), .rewrite(delete: 5, insert: "파일 ", then: nil))
+    }
+
+    func testPendingDroppedByReset() {
+        type("rm")
+        _ = space()
+        _ = session.handle(.reset)
+        type("vkdlf")
+        XCTAssertEqual(space(), .rewrite(delete: 5, insert: "파일 ", then: nil))
+    }
+
+    func testEspansoTriggerStaysEnglish() {
+        type(";go")
+        XCTAssertEqual(space(), .pass)
+        XCTAssertNil(session.preview())
     }
 }

@@ -60,6 +60,10 @@ final class EnglishFirstSession {
     private(set) var token = ""
     private var last: Committed?
     private var lastShiftedCharacterTime: TimeInterval?
+    /// Space로 확정한 바로 앞 단어가 한글인지
+    private var previousHangul = false
+    /// 옆 단어를 기다리며 영문으로 둔 바로 앞 단어(rm, go 등). 다음 단어가 한글이면 함께 바꾼다.
+    private var pending: ParsedToken?
 
     init(detector: EnglishFirstDetector) {
         self.detector = detector
@@ -70,7 +74,8 @@ final class EnglishFirstSession {
     func preview() -> (text: String, converts: Bool)? {
         guard !token.isEmpty else { return nil }
         let parsed = ParsedToken(token)
-        let verdict = detector.verdict(core: parsed.core)
+        let (verdict, waits) = resolve(parsed)
+        if waits { return (detector.contextVerdict(core: parsed.core, hangul: true).render(parsed), false) }
         if verdict.language == .hangul { return (verdict.render(parsed), true) }
         let next = detector.next(after: verdict, core: parsed.core)
         let core = EnglishFirstDetector.undoShiftRollover(parsed.core)
@@ -85,6 +90,15 @@ final class EnglishFirstSession {
         token = ""
         last = nil
         lastShiftedCharacterTime = nil
+        previousHangul = false
+        pending = nil
+    }
+
+    /// 판정과, 옆 단어를 기다리느라 영문으로 둔 것인지. 옆 단어로 정하는 단어는 앞 단어가 한글이면 한글이다.
+    private func resolve(_ parsed: ParsedToken) -> (verdict: TokenVerdict, waits: Bool) {
+        guard detector.isContextWord(parsed.core) else { return (detector.verdict(core: parsed.core), false) }
+        if previousHangul { return (detector.contextVerdict(core: parsed.core, hangul: true), false) }
+        return (.english, true)
     }
 
     func handle(_ key: SessionKey) -> SessionAction {
@@ -95,7 +109,13 @@ final class EnglishFirstSession {
             lastShiftedCharacterTime = shift ? time : nil
             return .pass
         case .backspace:
-            if token.isEmpty { last = nil } else { token.removeLast() }
+            if token.isEmpty {
+                last = nil
+                previousHangul = false
+                pending = nil
+            } else {
+                token.removeLast()
+            }
             lastShiftedCharacterTime = nil
             return .pass
         case .reset:
@@ -127,17 +147,32 @@ final class EnglishFirstSession {
         guard !token.isEmpty else { return .pass }
         let typed = token
         let parsed = ParsedToken(typed)
-        var verdict = detector.verdict(core: parsed.core)
-        if cycle { verdict = detector.next(after: verdict, core: parsed.core) }
+        var (verdict, waits) = resolve(parsed)
+        if cycle {
+            verdict = detector.next(after: verdict, core: parsed.core)
+            waits = false
+        }
+
+        // 기다리던 앞 단어는 이 단어가 한글이면 한글로 함께 바꾼다
+        var old = typed
+        var new = verdict.render(parsed)
+        if let before = pending, verdict.language == .hangul {
+            old = before.leading + before.core + before.trailing + " " + typed
+            new = detector.contextVerdict(core: before.core, hangul: true).render(before) + " " + new
+        }
 
         token = ""
         if case .space = boundary {
             last = Committed(token: parsed, verdict: verdict)
+            previousHangul = verdict.language == .hangul
+            pending = waits ? parsed : nil
         } else {
             last = nil
+            previousHangul = false
+            pending = nil
         }
 
-        let (delete, insert) = Self.difference(from: typed, to: verdict.render(parsed))
+        let (delete, insert) = Self.difference(from: old, to: new)
         if delete == 0, insert.isEmpty { return cycle ? .insert(" ") : .pass }
         switch boundary {
         case .space: return .rewrite(delete: delete, insert: insert + " ", then: nil)
@@ -156,6 +191,8 @@ final class EnglishFirstSession {
         )
         guard delete > 0 || !insert.isEmpty else { return .pass }
         last = Committed(token: committed.token, verdict: next)
+        previousHangul = next.language == .hangul
+        pending = nil
         return .rewrite(delete: delete, insert: insert, then: nil)
     }
 

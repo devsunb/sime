@@ -45,10 +45,8 @@ str int ptr ref obj arg args param util lib bin etc var usr opt dev api cli url 
 jsx css html json yaml toml md txt pdf png svg sql db ui ux id ids io os ok vim nvim emacs tmux zsh bash fish kanata
 espanso todo wip nit pr prs ci cd""".split()
 
-# 흔한 한국어 어절과 키가 같은 단어 가운데 영문으로 둘 것. 나머지 겹치는 단어는 한글 쪽으로 둔다.
-FORCE_ENGLISH = {'did', 'cp', 'du', 'gh', 'sh'}
-# 사전에 있어도 한글로 둘 것
-FORCE_KOREAN = {'rm', 'to', 'so', 'go', 'god', 'dir', 'cmd', 'cls'}
+# 흔한 한국어 어절이나 자모 표현과 키가 같은 명령과 단어. 옆 단어가 한글이면 한글, 아니면 영문으로 둔다.
+CONTEXT_WORDS = {'rm', 'to', 'so', 'go', 'god', 'dir', 'cmd', 'cls', 'did', 'cp', 'du', 'gh', 'sh', 'dd', 'cc', 'fd'}
 
 PARTICLES = """은 는 이 가 을 를 에 의 로 으로 와 과 도 만 에서 에게 한테 까지 부터 보다 처럼 이나 나 랑 이랑 이라 라
 이다 입니다 이에요 예요 이고 고 인데 이야 야 이면 면 으로는 로는 에는 에서는 에도 에서도 으로도 로도 뿐 까지는 부터는
@@ -183,9 +181,9 @@ def main():
         if k:
             korean_keys[k] = korean_keys.get(k, 0) + n
 
-    english, collisions = set(FORCE_ENGLISH), []
+    english, collisions = set(), []
     for w in core | broad:
-        if w in FORCE_KOREAN or w in FORCE_ENGLISH:
+        if w in CONTEXT_WORDS:
             continue
         text, clean = compose(w)
         if text is None:
@@ -231,7 +229,9 @@ def main():
         f'    /// 끝이 조사 키와 같지만 그 자체로 영어인 단어 {len(whole_words)}개\n'
         f'    static let wholeWords = {swift_literal(whole_words)}\n\n'
         f'    /// 영어 뒤에 붙여 치는 조사의 두벌식 키 {len(particle_keys)}개\n'
-        f'    static let particleKeys = {swift_literal(particle_keys)}\n'
+        f'    static let particleKeys = {swift_literal(particle_keys)}\n\n'
+        f'    /// 옆 단어가 한글이면 한글, 아니면 영문으로 두는 단어 {len(CONTEXT_WORDS)}개\n'
+        f'    static let contextWords = {swift_literal(CONTEXT_WORDS)}\n'
         '}\n', encoding='utf-8')
     print(f'english={len(english)} splitBlock={len(split_block)} wholeWords={len(whole_words)} -> {out}')
     print('흔한 한국어와 겹쳐 한글 쪽으로 둔 영어 단어: ' + ' '.join(sorted(collisions)))
