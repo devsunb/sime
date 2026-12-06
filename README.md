@@ -128,7 +128,7 @@ defaults write dev.sunb.inputmethod.sime keyboard -int 2
 ```
 
 키는 앱에 영문 그대로 들어간다. 그래서 터미널 명령, Vim normal mode, Espanso 트리거가 입력 소스와 상관없이 동작한다.
-Space, Enter, Tab(Shift, Opt, Ctrl을 같이 눌러도)을 누르면 지난 공백 뒤에 친 단어를 판정하고, 한글이면 친 글자를 지우고 한글을 넣는다.
+Space, Enter, Tab, 방향키, Home/End, Page Up/Down(Shift, Opt, Ctrl을 같이 눌러도)을 누르면 지난 공백 뒤에 친 단어를 판정하고, 한글이면 친 글자를 지우고 한글을 넣는다.
 
 규칙은 하나다. 앱이나 줄 위치, 앞 단어는 보지 않는다.
 

@@ -175,6 +175,19 @@ final class EnglishFirstSessionTests: XCTestCase {
         XCTAssertEqual(session.handle(.enter(.shift)), .pass)
     }
 
+    func testMoveKeyConvertsBeforeMoving() {
+        type("dkssud")
+        XCTAssertEqual(session.handle(.move(0x7B, [.function, .numericPad])),
+                       .rewrite(delete: 6, insert: "안녕", then: .move(0x7B, [.function, .numericPad])))
+        type("ls")
+        XCTAssertEqual(session.handle(.move(0x7E, .shift)), .pass)
+        type("dkssud")
+        _ = space()
+        _ = session.handle(.move(0x7B, []))
+        XCTAssertEqual(space(shift: true, at: 11), .pass)
+        XCTAssertEqual(session.token, "")
+    }
+
     func testPunctuationAroundToken() {
         type("dkssud.")
         XCTAssertEqual(space(), .rewrite(delete: 7, insert: "안녕. ", then: nil))
