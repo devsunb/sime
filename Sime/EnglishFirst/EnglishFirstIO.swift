@@ -13,7 +13,8 @@ final class KeystrokeRewriter {
     static let returnKeyCode: CGKeyCode = 0x24
     static let tabKeyCode: CGKeyCode = 0x30
     static let sentinelKeyCode: CGKeyCode = 0x5A
-    static let timeout: TimeInterval = 1.0
+    /// 표시 키를 기다리는 시간. 지울 글자가 많으면 늘린다.
+    static func timeout(forDeleting count: Int) -> TimeInterval { 1.0 + 0.01 * Double(count) }
     /// 붙잡을 수 있는 사용자 키 수. 넘으면 바꾸기를 멈춘다.
     static let maxQueued = 64
 
@@ -51,7 +52,7 @@ final class KeystrokeRewriter {
                           generation: current)
         for _ in 0..<deleteCount { post(Self.backspaceKeyCode) }
         post(Self.sentinelKeyCode)
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.timeout) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.timeout(forDeleting: deleteCount)) { [weak self] in
             self?.expire(current)
         }
     }
@@ -95,6 +96,7 @@ final class KeystrokeRewriter {
     }
 
     private func finish(text: String, then: BoundaryKey?, client: IMKTextInput, queued: [QueuedKey]) {
+        Log.shared.debug("[EnglishFirst] rewrite done insert=\(text.count) replay=\(queued.count)")
         client.insertText(text, replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
         switch then {
         case let .enter(modifiers): post(Self.returnKeyCode, flags: Self.flags(modifiers))

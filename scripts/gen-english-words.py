@@ -45,6 +45,11 @@ str int ptr ref obj arg args param util lib bin etc var usr opt dev api cli url 
 jsx css html json yaml toml md txt pdf png svg sql db ui ux id ids io os ok vim nvim emacs tmux zsh bash fish kanata
 espanso todo wip nit pr prs ci cd""".split()
 
+# 흔한 한국어 어절과 키가 같은 단어 가운데 영문으로 둘 것. 나머지 겹치는 단어는 한글 쪽으로 둔다.
+FORCE_ENGLISH = {'did', 'cp', 'du', 'gh', 'sh'}
+# 사전에 있어도 한글로 둘 것
+FORCE_KOREAN = {'rm', 'to', 'so', 'go', 'god', 'dir', 'cmd', 'cls'}
+
 PARTICLES = """은 는 이 가 을 를 에 의 로 으로 와 과 도 만 에서 에게 한테 까지 부터 보다 처럼 이나 나 랑 이랑 이라 라
 이다 입니다 이에요 예요 이고 고 인데 이야 야 이면 면 으로는 로는 에는 에서는 에도 에서도 으로도 로도 뿐 까지는 부터는
 이라고 라고 이라는 라는 에서의 으로의 로의 이지만 지만 같은 하고 이랑도 만큼 마다 밖에 조차 마저 이든 든 이요 요 이죠 죠
@@ -178,22 +183,23 @@ def main():
         if k:
             korean_keys[k] = korean_keys.get(k, 0) + n
 
-    english, ambiguous = set(), set()
+    english, collisions = set(FORCE_ENGLISH), []
     for w in core | broad:
+        if w in FORCE_KOREAN or w in FORCE_ENGLISH:
+            continue
         text, clean = compose(w)
         if text is None:
             continue
         if not clean and not compose(w + 'dl')[1]:
             continue
         hits = korean_keys.get(w, 0)
-        if hits >= 3 and w in core and len(w) <= 4:
-            ambiguous.add(w)
-        elif hits >= 1 and w not in core:
+        if hits >= 3:
+            if w in core:
+                collisions.append(f'{w}={text}:{hits}')
             continue
-        elif hits >= 3:
+        if hits >= 1 and w not in core:
             continue
-        else:
-            english.add(w)
+        english.add(w)
 
     particle_keys = {keys_of(p) for p in PARTICLES}
 
@@ -220,8 +226,6 @@ def main():
         'enum EnglishWordList {\n'
         f'    /// 두벌식으로 완성 음절이 되는 영어 단어 {len(english)}개\n'
         f'    static let english = {swift_literal(english)}\n\n'
-        f'    /// 흔한 한국어 어절과 키가 같아 앞 단어의 언어로 정하는 단어 {len(ambiguous)}개\n'
-        f'    static let ambiguous = {swift_literal(ambiguous)}\n\n'
         f'    /// 한국어 어절의 앞부분과 같아 조사 분리에 쓰지 않는 단어 {len(split_block)}개\n'
         f'    static let splitBlock = {swift_literal(split_block)}\n\n'
         f'    /// 끝이 조사 키와 같지만 그 자체로 영어인 단어 {len(whole_words)}개\n'
@@ -229,8 +233,8 @@ def main():
         f'    /// 영어 뒤에 붙여 치는 조사의 두벌식 키 {len(particle_keys)}개\n'
         f'    static let particleKeys = {swift_literal(particle_keys)}\n'
         '}\n', encoding='utf-8')
-    print(f'english={len(english)} ambiguous={len(ambiguous)} splitBlock={len(split_block)} '
-          f'wholeWords={len(whole_words)} -> {out}')
+    print(f'english={len(english)} splitBlock={len(split_block)} wholeWords={len(whole_words)} -> {out}')
+    print('흔한 한국어와 겹쳐 한글 쪽으로 둔 영어 단어: ' + ' '.join(sorted(collisions)))
 
 
 if __name__ == '__main__':

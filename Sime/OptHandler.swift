@@ -26,9 +26,6 @@ final class OptHandler: NSObject {
         static let preview = "preview"
         static let englishWords = "englishWords"
         static let hangulWords = "hangulWords"
-        static let commands = "commands"
-        static let commandDirs = "commandDirs"
-        static let terminalApps = "terminalApps"
     }
 
     // MARK: - Properties

@@ -372,9 +372,8 @@ open class SimeInputController: IMKInputController {
     private func configureEnglishFirst(_ sender: Any!) {
         let client = sender as? IMKTextInput
         englishFirst.detector.lists = EnglishFirstLists.current()
-        englishFirst.isTerminal = CommandCatalog.isTerminal(client?.bundleIdentifier())
         englishFirst.reset()
-        Log.shared.debug("[EnglishFirst] activate terminal=\(englishFirst.isTerminal)")
+        Log.shared.debug("[EnglishFirst] activate client=\(client?.bundleIdentifier() ?? "nil")")
     }
 
     private func resetEnglishFirst() {
@@ -393,7 +392,14 @@ open class SimeInputController: IMKInputController {
             resetEnglishFirst()
             return false
         }
-        let action = englishFirst.handle(sessionKey(for: event))
+        let key = sessionKey(for: event)
+        let action = englishFirst.handle(key)
+        if case .character = key {} else {
+            Log.shared.debug("[EnglishFirst] key=\(event.keyCode) repeat=\(event.isARepeat) token=\(englishFirst.token.count)")
+        }
+        if case .character = key, event.isARepeat {
+            Log.shared.debug("[EnglishFirst] repeat key=\(event.keyCode) token=\(englishFirst.token.count)")
+        }
         let consumed = perform(action, sender)
         updatePreview(sender)
         return consumed
@@ -440,7 +446,7 @@ open class SimeInputController: IMKInputController {
                 Log.shared.error("[EnglishFirst] 클라이언트가 없어 바꾸지 못함")
                 return false
             }
-            Log.shared.debug("[EnglishFirst] rewrite delete=\(delete) insert='\(insert)'")
+            Log.shared.debug("[EnglishFirst] rewrite delete=\(delete) insert=\(insert.count)")
             rewriter.start(deleteCount: delete, text: insert, then: then, client: client)
             return true
         }
