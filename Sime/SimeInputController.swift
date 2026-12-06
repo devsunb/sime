@@ -382,6 +382,11 @@ open class SimeInputController: IMKInputController {
 
     private func handleEnglishFirst(_ event: NSEvent, _ sender: Any!) -> Bool {
         if let consumed = rewriter.intercept(event) { return consumed }
+        // 비밀번호 입력 중에는 토큰을 기록하지도, 미리 보이지도, 바꾸지도 않는다
+        if IsSecureEventInputEnabled() {
+            resetEnglishFirst()
+            return false
+        }
         guard event.type == .keyDown else {
             resetEnglishFirst()
             return false
