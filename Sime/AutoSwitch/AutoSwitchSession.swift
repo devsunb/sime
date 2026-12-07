@@ -25,8 +25,20 @@ enum SessionKey: Equatable {
     case enter(KeyModifiers)
     case tab(KeyModifiers)
     case move(UInt16, KeyModifiers)
+    /// 바꾸기 키(기본 F19). 공백 없이 바꾸기 차례(AutoSwitchDetector.flipOrder)의 다음 후보로 바꾼다.
+    case flip
     case backspace
     case reset
+}
+
+extension SessionKey {
+    /// 단어를 끝내거나 바꾸는 키. 이 키를 넘기기 전에 커서 앞 글을 읽는다.
+    var isBoundary: Bool {
+        switch self {
+        case .space, .enter, .tab, .move, .flip: return true
+        case .character, .backspace, .reset: return false
+        }
+    }
 }
 
 enum SessionAction: Equatable {
@@ -34,6 +46,8 @@ enum SessionAction: Equatable {
     case pass
     /// 키를 먹고 글을 넣는다.
     case insert(String)
+    /// 키를 먹기만 한다.
+    case consume
     /// 키를 먹고, 커서 앞 delete 글자를 지운 뒤 글을 넣고, then 키를 보낸다.
     case rewrite(delete: Int, insert: String, then: BoundaryKey?)
 }
@@ -45,63 +59,100 @@ final class AutoSwitchSession {
 
     private enum Boundary {
         case space
+        /// 바꾸기 키로 단어를 끝낸다. 공백을 넣지 않고 단어 기억은 남긴다.
+        case flip
         case enter(KeyModifiers)
         case tab(KeyModifiers)
         case move(UInt16, KeyModifiers)
+
+        var isSpace: Bool {
+            if case .space = self { return true }
+            return false
+        }
+
+        /// 끝낸 뒤에도 바로 앞 단어로 기억해 바꾸기와 다시 열기에 쓴다.
+        var keepsWord: Bool {
+            switch self {
+            case .space, .flip: return true
+            default: return false
+            }
+        }
+
+        func then() -> BoundaryKey? {
+            switch self {
+            case .space, .flip: return nil
+            case let .enter(modifiers): return .enter(modifiers)
+            case let .tab(modifiers): return .tab(modifiers)
+            case let .move(keyCode, modifiers): return .move(keyCode, modifiers)
+            }
+        }
     }
 
     private struct Committed {
         let token: ParsedToken
         let verdict: TokenVerdict
+        /// 단어 뒤에 공백을 넣었는지. 바꾸기 키로 끝낸 단어는 공백이 없다.
+        var spaced = true
+        /// 바꾸기 키 차례(flipOrder)에서 지금 자리. 아직 누르지 않았으면 nil이다.
+        var flipIndex: Int?
     }
 
     let detector: AutoSwitchDetector
 
-    private(set) var token = ""
+    private(set) var token = "" {
+        didSet { if token.isEmpty { holdsEnglish = false } }
+    }
+    /// 앱이 지금 단어를 명령이라고 알렸는지(holdEnglish). 경계 키에서 자동으로 바꾸지 않고 영문으로 두며,
+    /// 바꾸기 키로는 바꿀 수 있다. 단어가 끝나면 지운다.
+    private(set) var holdsEnglish = false
     private var last: Committed?
     private var lastShiftedCharacterTime: TimeInterval?
-    /// Space로 확정한 바로 앞 단어가 한글인지
-    private var previousHangul = false
-    /// 옆 단어를 기다리며 영문으로 둔 바로 앞 단어(rm, go 등). 다음 단어가 한글이면 함께 바꾼다.
-    private var pending: ParsedToken?
+    /// Shift+Space를 바꾸기로 쓸지. 끄면 Shift+Space는 그냥 Space다.
+    var shiftSpaceFlips = true
+    /// 경계 키를 넘기기 전에 컨트롤러가 넣는 커서 앞 글(tailLength 글자). 앱이 알려 주지 않으면 nil이고,
+    /// 그때는 친 키가 모두 앱 글에 들어갔다고 본다. 키 하나를 판정하는 동안만 쓰고 비운다.
+    var documentTail: String?
+    private var tail: String?
+
+    /// documentTail로 읽을 글자 수(UTF-16). 쌓인 단어와 바로 앞 단어를 덮는다.
+    var tailLength: Int {
+        var length = token.utf16.count
+        if let last {
+            length = max(length, last.verdict.render(last.token).utf16.count + (last.spaced ? 1 : 0))
+        }
+        return length
+    }
 
     init(detector: AutoSwitchDetector) {
         self.detector = detector
     }
 
-    /// 지금 토큰을 확정하면 보일 글과, 그 글이 한글로 바뀐 것인지.
-    /// 영문으로 남는데 표준 두벌식으로 한글이 되는 토큰은 Shift+Space로 고를 한글을 보인다.
-    func preview() -> (text: String, converts: Bool)? {
-        guard !token.isEmpty else { return nil }
-        let parsed = ParsedToken(token)
-        let (verdict, waits) = resolve(parsed)
-        if waits { return (detector.contextVerdict(core: parsed.core, hangul: true).render(parsed), false) }
-        if verdict.language == .hangul { return (verdict.render(parsed), true) }
-        let next = detector.next(after: verdict, core: parsed.core)
-        let core = AutoSwitchDetector.undoShiftRollover(parsed.core)
-        guard next.language == .hangul,
-              StrictDubeol.isComplete(core) || AutoSwitchDetector.isJamoExpression(next.hangul) else {
-            return nil
-        }
-        return (next.render(parsed), false)
+    /// 지금 토큰을 확정하면 한글로 바뀔 때 그 글. 영문으로 남는 토큰은 nil이라,
+    /// 미리보기가 떠 있는지만 보고 바뀔지 안다.
+    /// tail은 미리보기를 그릴 때의 커서 앞 글이다. 방금 친 글자가 들어가기 전이어도 되고, 앱 글에 들어가지 않은
+    /// 앞 키(idkssud의 i)는 빼고 보인다.
+    func preview(tail: String? = nil) -> String? {
+        guard !token.isEmpty, !holdsEnglish else { return nil }
+        let parsed = ParsedToken(tail.map { Self.inserted(token, tail: $0) } ?? token)
+        let verdict = detector.verdict(core: parsed.core)
+        return verdict.language == .korean ? verdict.render(parsed) : nil
+    }
+
+    /// 앱이 지금까지 친 키를 명령이라고 알릴 때(zsh 명령줄, : 명령줄). 단어를 버리지 않고 자동 바꾸기만 막는다.
+    /// 알림은 키보다 늦게 오므로, 단어가 끝난 뒤 온 알림은 다음 단어에 걸지 않는다.
+    func holdEnglish() {
+        if !token.isEmpty { holdsEnglish = true }
     }
 
     func reset() {
         token = ""
         last = nil
         lastShiftedCharacterTime = nil
-        previousHangul = false
-        pending = nil
-    }
-
-    /// 판정과, 옆 단어를 기다리느라 영문으로 둔 것인지. 옆 단어로 정하는 단어는 앞 단어가 한글이면 한글이다.
-    private func resolve(_ parsed: ParsedToken) -> (verdict: TokenVerdict, waits: Bool) {
-        guard detector.isContextWord(parsed.core) else { return (detector.verdict(core: parsed.core), false) }
-        if previousHangul { return (detector.contextVerdict(core: parsed.core, hangul: true), false) }
-        return (.english, true)
     }
 
     func handle(_ key: SessionKey) -> SessionAction {
+        tail = documentTail
+        documentTail = nil
         switch key {
         case let .character(ch, shift, time):
             token.append(ch)
@@ -110,9 +161,13 @@ final class AutoSwitchSession {
             return .pass
         case .backspace:
             if token.isEmpty {
+                // 영문으로 남은 바로 앞 단어 뒤 공백을 지우면 그 단어를 다시 연다. 오타를 고쳐 다시 판정한다.
+                if let last, last.verdict.language == .english {
+                    let word = last.token.leading + last.token.core + last.token.trailing
+                    // 공백 없이 끝낸 단어는 이 Backspace가 단어의 마지막 글자를 지운다
+                    token = last.spaced ? word : String(word.dropLast())
+                }
                 last = nil
-                previousHangul = false
-                pending = nil
             } else {
                 token.removeLast()
             }
@@ -133,10 +188,15 @@ final class AutoSwitchSession {
             let action = commit(.move(keyCode, modifiers), cycle: false)
             reset()
             return action
+        case .flip:
+            lastShiftedCharacterTime = nil
+            if !token.isEmpty { return commit(.flip, cycle: false) }
+            if let last { return flip(last) }
+            return .consume
         case let .space(shift, time):
             let rollover = lastShiftedCharacterTime.map { time - $0 < Self.shiftRolloverInterval } ?? false
             lastShiftedCharacterTime = nil
-            guard shift, !rollover else { return commit(.space, cycle: false) }
+            guard shift, shiftSpaceFlips, !rollover else { return commit(.space, cycle: false) }
             if !token.isEmpty { return commit(.space, cycle: true) }
             if let last { return cycle(last) }
             return .pass
@@ -144,55 +204,105 @@ final class AutoSwitchSession {
     }
 
     private func commit(_ boundary: Boundary, cycle: Bool) -> SessionAction {
-        guard !token.isEmpty else { return .pass }
+        if let tail, !token.isEmpty { trimToDocument(tail) }
+        guard !token.isEmpty else {
+            if case .flip = boundary { return .consume }
+            // 공백을 더 치면 바로 앞 단어 기억을 버린다(지울 글자 수가 어긋나므로)
+            if boundary.isSpace { last = nil }
+            return .pass
+        }
         let typed = token
         let parsed = ParsedToken(typed)
-        var (verdict, waits) = resolve(parsed)
-        if cycle {
-            verdict = detector.next(after: verdict, core: parsed.core)
-            waits = false
-        }
 
-        // 기다리던 앞 단어는 이 단어가 한글이면 한글로 함께 바꾼다
-        var old = typed
-        var new = verdict.render(parsed)
-        if let before = pending, verdict.language == .hangul {
-            old = before.leading + before.core + before.trailing + " " + typed
-            new = detector.contextVerdict(core: before.core, hangul: true).render(before) + " " + new
+        var verdict: TokenVerdict
+        var flipIndex: Int?
+        if case .flip = boundary {
+            let order = detector.flipOrder(core: parsed.core)
+            guard let first = order.first, first.language == .korean else { return .consume }
+            verdict = first
+            flipIndex = 0
+        } else if cycle {
+            verdict = detector.next(after: holdsEnglish ? .english : detector.verdict(core: parsed.core), core: parsed.core)
+        } else {
+            verdict = holdsEnglish ? .english : detector.verdict(core: parsed.core)
         }
 
         token = ""
-        if case .space = boundary {
-            last = Committed(token: parsed, verdict: verdict)
-            previousHangul = verdict.language == .hangul
-            pending = waits ? parsed : nil
-        } else {
-            last = nil
-            previousHangul = false
-            pending = nil
-        }
+        last = boundary.keepsWord
+            ? Committed(token: parsed, verdict: verdict, spaced: boundary.isSpace, flipIndex: flipIndex)
+            : nil
 
-        let (delete, insert) = Self.difference(from: old, to: new)
-        if delete == 0, insert.isEmpty { return cycle ? .insert(" ") : .pass }
-        switch boundary {
-        case .space: return .rewrite(delete: delete, insert: insert + " ", then: nil)
-        case let .enter(modifiers): return .rewrite(delete: delete, insert: insert, then: .enter(modifiers))
-        case let .tab(modifiers): return .rewrite(delete: delete, insert: insert, then: .tab(modifiers))
-        case let .move(keyCode, modifiers): return .rewrite(delete: delete, insert: insert, then: .move(keyCode, modifiers))
+        let (delete, insert) = Self.difference(from: typed, to: verdict.render(parsed))
+        if delete == 0, insert.isEmpty {
+            if case .flip = boundary { return .consume }
+            return cycle ? .insert(" ") : .pass
         }
+        if boundary.isSpace { return .rewrite(delete: delete, insert: insert + " ", then: nil) }
+        return .rewrite(delete: delete, insert: insert, then: boundary.then())
+    }
+
+    /// 쌓인 단어 가운데 앱 글에 실제로 들어간 뒷부분만 남긴다. Vim, evil의 명령 키(idkssud의 i, ciw)처럼
+    /// 앱이 글로 넣지 않은 앞부분을 버린다.
+    private func trimToDocument(_ tail: String) {
+        let chars = Array(token)
+        var keep = 0
+        for length in stride(from: chars.count, to: 0, by: -1)
+        where tail.hasSuffix(String(chars[(chars.count - length)...])) {
+            keep = length
+            break
+        }
+        if keep < chars.count {
+            Log.shared.debug("[AutoSwitch] 앱 글에 없는 앞 키 \(chars.count - keep)개를 버림")
+            token = String(chars[(chars.count - keep)...])
+        }
+    }
+
+    /// 쌓인 단어 가운데 앱 글에 들어간 뒷부분. 마지막 글자는 아직 들어가지 않았을 수 있다.
+    static func inserted(_ token: String, tail: String) -> String {
+        let chars = Array(token)
+        for length in stride(from: chars.count, to: 1, by: -1) {
+            let suffix = chars[(chars.count - length)...]
+            if tail.hasSuffix(String(suffix)) || tail.hasSuffix(String(suffix.dropLast())) { return String(suffix) }
+        }
+        return String(chars.suffix(1))
+    }
+
+    /// 앱 글이 단어(와 뒤 공백)로 끝나는지. 터미널은 화면에 그린 글을 알려 주고, nvim은 줄 끝 공백을 다른 글자로
+    /// 그릴 수 있어(listchars의 trail) 뒤 공백 자리는 어떤 글자든 받는다.
+    static func ends(_ tail: String, with word: String, spaced: Bool) -> Bool {
+        guard spaced else { return tail.hasSuffix(word) }
+        return !tail.isEmpty && tail.dropLast().hasSuffix(word)
     }
 
     /// 확정한 바로 뒤 Shift+Space: 다음 차례의 판정으로 바꾼다.
     private func cycle(_ committed: Committed) -> SessionAction {
         let next = detector.next(after: committed.verdict, core: committed.token.core)
-        let (delete, insert) = Self.difference(
-            from: committed.verdict.render(committed.token) + " ",
-            to: next.render(committed.token) + " "
-        )
-        guard delete > 0 || !insert.isEmpty else { return .pass }
-        last = Committed(token: committed.token, verdict: next)
-        previousHangul = next.language == .hangul
-        pending = nil
+        return replace(committed, with: next, flipIndex: nil) ?? .pass
+    }
+
+    /// 끝낸 바로 뒤 바꾸기 키: 바꾸기 차례를 돈다. 아직 누르지 않은 영문 단어는 첫 한글 후보부터,
+    /// 한글로 바꾼 단어는 그다음 자리(친 그대로)부터 간다.
+    private func flip(_ committed: Committed) -> SessionAction {
+        let order = detector.flipOrder(core: committed.token.core)
+        guard order.count > 1 else { return .consume }
+        let index = committed.flipIndex
+            ?? (committed.verdict.language == .english ? -1 : order.firstIndex(of: committed.verdict) ?? -1)
+        let nextIndex = (index + 1) % order.count
+        return replace(committed, with: order[nextIndex], flipIndex: nextIndex) ?? .consume
+    }
+
+    private func replace(_ committed: Committed, with next: TokenVerdict, flipIndex: Int?) -> SessionAction? {
+        let suffix = committed.spaced ? " " : ""
+        let current = committed.verdict.render(committed.token)
+        // 앱 글이 그 단어로 끝나지 않으면(커서를 옮겼거나 앱이 글을 바꿨으면) 건드리지 않는다
+        if let tail, !Self.ends(tail, with: current, spaced: committed.spaced) {
+            Log.shared.debug("[AutoSwitch] last word not in app text: tail=\(tail.debugDescription) expected=\((current + suffix).debugDescription)")
+            last = nil
+            return nil
+        }
+        let (delete, insert) = Self.difference(from: current + suffix, to: next.render(committed.token) + suffix)
+        guard delete > 0 || !insert.isEmpty else { return nil }
+        last = Committed(token: committed.token, verdict: next, spaced: committed.spaced, flipIndex: flipIndex)
         return .rewrite(delete: delete, insert: insert, then: nil)
     }
 
