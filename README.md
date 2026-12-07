@@ -87,9 +87,9 @@ Sime에 영문 입력 모드(`ComponentInputModeDict`)를 두어 ABC를 대신�
 macOS를 사용하고 있어서 날개셋 입력기 사용이 불가능한 상태
 
 구름 입력기나 Karabiner-Elements 기반으로 구현된 자판을 사용해보았는데
-이어치기, 모아치기, 약어 중 일부가 원하는대로 동작하지 않았음
+이어치기, 모아치기, 약어 중 일부가 원하는 대로 동작하지 않았음
 
-세벌식 다음 카페에서 숨통님이 macOS 용 세벌식 한글 입력기인 [팥알 입력기](https://github.com/soomtong/patim)를 만드셨다는 [게시물](https://cafe.daum.net/3bulsik/623N/324) 확인
+세벌식 다음 카페에서 숨통 님이 macOS 용 세벌식 한글 입력기인 [팥알 입력기](https://github.com/soomtong/patim)를 만드셨다는 [게시물](https://cafe.daum.net/3bulsik/623N/324) 확인
 팥알 입력기가 세모이 자판은 지원하지 않는 것 같아서 추가해보려고 시도하다 어려움 느낌
 README를 읽다가 참고한 프로젝트로 나빌 입력기 for 맥이 링크되어 있어 코드를 읽어보니 여기서 출발하는 게 조금 더 쉬울 것 같다고 생각
 
