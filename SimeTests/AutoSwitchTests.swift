@@ -13,10 +13,10 @@ final class AutoSwitchDetectorTests: XCTestCase {
     }
 
     func testKoreanWordsBecomeHangul() {
-        XCTAssertEqual(verdict("dkssud"), .hangul("안녕"))
-        XCTAssertEqual(verdict("rkatkgkqslek"), .hangul("감사합니다"))
-        XCTAssertEqual(verdict("goTek"), .hangul("했다"))
-        XCTAssertEqual(verdict("dhksfy"), .hangul("완료"))
+        XCTAssertEqual(verdict("dkssud"), .korean("안녕"))
+        XCTAssertEqual(verdict("rkatkgkqslek"), .korean("감사합니다"))
+        XCTAssertEqual(verdict("goTek"), .korean("했다"))
+        XCTAssertEqual(verdict("dhksfy"), .korean("완료"))
     }
 
     func testStrayJamoStaysEnglish() {
@@ -26,23 +26,21 @@ final class AutoSwitchDetectorTests: XCTestCase {
     }
 
     func testEnglishWordsThatComposeStayEnglish() {
-        for word in ["the", "and", "check", "git", "dog"] {
+        for word in ["the", "and", "check", "git", "dog", "su", "vi", "gpg", "dot"] {
             XCTAssertEqual(verdict(word), .english, word)
         }
     }
 
-    func testContextWords() {
+    func testWordsOverlappingCommonKoreanAreKorean() {
         let korean = ["rm": "그", "to": "새", "so": "내", "go": "해", "god": "행", "dir": "약", "cmd": "층", "cls": "친",
-                      "did": "양", "cp": "체", "du": "여", "gh": "호", "sh": "노", "dd": "ㅇㅇ", "cc": "ㅊㅊ", "fd": "ㄹㅇ"]
+                      "did": "양", "cp": "체", "du": "여", "gh": "호", "sh": "노", "dd": "ㅇㅇ", "cc": "ㅊㅊ", "fd": "ㄹㅇ",
+                      "wn": "주", "dl": "이"]
         for (keys, hangul) in korean {
-            XCTAssertTrue(detector.isContextWord(keys), keys)
-            XCTAssertEqual(detector.contextVerdict(core: keys, hangul: true), .hangul(hangul), keys)
-            XCTAssertEqual(detector.contextVerdict(core: keys, hangul: false), .english, keys)
+            XCTAssertEqual(verdict(keys), .korean(hangul), keys)
         }
-        XCTAssertFalse(detector.isContextWord("Go"))
-        XCTAssertFalse(detector.isContextWord("ls"))
+        XCTAssertEqual(verdict("ls"), .english)
         detector.lists.userEnglish = ["rm"]
-        XCTAssertFalse(detector.isContextWord("rm"))
+        XCTAssertEqual(verdict("rm"), .english)
     }
 
     func testConventionalUppercaseStaysEnglish() {
@@ -64,28 +62,28 @@ final class AutoSwitchDetectorTests: XCTestCase {
             "n.n": "ㅜ.ㅜ", "zzgg": "ㅋㅋㅎㅎ",
         ]
         for (keys, jamo) in expected {
-            XCTAssertEqual(verdict(keys), .hangul(jamo), keys)
+            XCTAssertEqual(verdict(keys), .korean(jamo), keys)
         }
     }
 
     func testParticleAfterEnglish() {
-        XCTAssertEqual(verdict("gitdms"), .hangul("은", keep: 3))
-        XCTAssertEqual(verdict("PRdmf"), .hangul("을", keep: 2))
-        XCTAssertEqual(verdict("githubdp"), .hangul("에", keep: 6))
-        XCTAssertEqual(verdict("nvimdptj"), .hangul("에서", keep: 4))
+        XCTAssertEqual(verdict("gitdms"), .korean("은", keep: 3))
+        XCTAssertEqual(verdict("PRdmf"), .korean("을", keep: 2))
+        XCTAssertEqual(verdict("githubdp"), .korean("에", keep: 6))
+        XCTAssertEqual(verdict("nvimdptj"), .korean("에서", keep: 4))
     }
 
     func testSingleLetterBeforeParticle() {
-        XCTAssertEqual(verdict("zfmf"), .hangul("를", keep: 1))
-        XCTAssertEqual(verdict("cdlrh"), .hangul("이고", keep: 1))
-        XCTAssertEqual(verdict("isms"), .hangul("는", keep: 1))
+        XCTAssertEqual(verdict("zfmf"), .korean("를", keep: 1))
+        XCTAssertEqual(verdict("cdlrh"), .korean("이고", keep: 1))
+        XCTAssertEqual(verdict("isms"), .korean("는", keep: 1))
         XCTAssertEqual(verdict("ask"), .english)
     }
 
     func testShiftRolloverInsideWord() {
-        XCTAssertEqual(verdict("TKfkd"), .hangul("싸랑"))
-        XCTAssertEqual(verdict("goTDj"), .hangul("했어"))
-        XCTAssertEqual(verdict("TL"), .hangul("씨"))
+        XCTAssertEqual(verdict("TKfkd"), .korean("싸랑"))
+        XCTAssertEqual(verdict("goTDj"), .korean("했어"))
+        XCTAssertEqual(verdict("TL"), .korean("씨"))
         XCTAssertEqual(verdict("AI"), .english)
         XCTAssertEqual(verdict("TLS"), .english)
         XCTAssertEqual(verdict("TODO"), .english)
@@ -93,28 +91,29 @@ final class AutoSwitchDetectorTests: XCTestCase {
     }
 
     func testJamoRunBesideKorean() {
-        XCTAssertEqual(verdict("whgekzzz"), .hangul("좋다ㅋㅋㅋ"))
-        XCTAssertEqual(verdict("zzwlsWk"), .hangul("ㅋㅋ진짜"))
-        XCTAssertEqual(verdict("dkssudbb"), .hangul("안녕ㅠㅠ"))
+        XCTAssertEqual(verdict("whgekzzz"), .korean("좋다ㅋㅋㅋ"))
+        XCTAssertEqual(verdict("zzwlsWk"), .korean("ㅋㅋ진짜"))
+        XCTAssertEqual(verdict("dkssudbb"), .korean("안녕ㅠㅠ"))
         XCTAssertEqual(verdict("sun"), .english)
         XCTAssertEqual(verdict("buzz"), .english)
     }
 
     func testUserLists() {
         detector.lists.userEnglish = ["dot"]
-        detector.lists.userHangul = ["the"]
+        detector.lists.userKorean = ["the"]
         XCTAssertEqual(verdict("dot"), .english)
-        XCTAssertEqual(verdict("the"), .hangul("솓"))
+        XCTAssertEqual(verdict("the"), .korean("솓"))
     }
 
     func testCandidatesCycle() {
-        XCTAssertEqual(detector.candidates(core: "ask"), [.english, .hangul("나", keep: 1), .hangul("ㅁ나")])
-        XCTAssertEqual(detector.next(after: .english, core: "ask"), .hangul("나", keep: 1))
-        XCTAssertEqual(detector.next(after: .hangul("나", keep: 1), core: "ask"), .hangul("ㅁ나"))
-        XCTAssertEqual(detector.next(after: .hangul("ㅁ나"), core: "ask"), .english)
-        XCTAssertEqual(detector.next(after: .hangul("안녕"), core: "dkssud"), .english)
-        XCTAssertEqual(detector.next(after: .english, core: "ls"), .hangul("니"))
-        XCTAssertEqual(detector.next(after: .english, core: "a/b"), .english)
+        XCTAssertEqual(detector.candidates(core: "ask"), [.english, .korean("나", keep: 1), .korean("ㅁ나")])
+        XCTAssertEqual(detector.next(after: .english, core: "ask"), .korean("나", keep: 1))
+        XCTAssertEqual(detector.next(after: .korean("나", keep: 1), core: "ask"), .korean("ㅁ나"))
+        XCTAssertEqual(detector.next(after: .korean("ㅁ나"), core: "ask"), .english)
+        XCTAssertEqual(detector.next(after: .korean("안녕"), core: "dkssud"), .english)
+        XCTAssertEqual(detector.next(after: .english, core: "ls"), .korean("니"))
+        XCTAssertEqual(detector.next(after: .english, core: "a/b"), .korean("ㅁ/ㅠ"))
+        XCTAssertEqual(detector.next(after: .english, core: "1+2"), .english)
     }
 
     func testStrictDubeol() {
@@ -228,6 +227,198 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(space(shift: true), .rewrite(delete: 2, insert: "나 ", then: nil))
     }
 
+    func testFlipKeyTogglesWithoutSpace() {
+        // 치는 중: 한 번이면 한글, 두 번이면 친 그대로. 공백은 넣지 않는다
+        type("dkssud")
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 6, insert: "안녕", then: nil))
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 2, insert: "dkssud", then: nil))
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 6, insert: "안녕", then: nil))
+        // Shift 늦게 떼기 판정을 하지 않는다
+        _ = session.handle(.reset)
+        type("g", at: 1.0)
+        _ = session.handle(.character("O", shift: true, time: 1.0))
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 2, insert: "햬", then: nil))
+    }
+
+    func testFlipKeyAfterSpaceTogglesLastWord() {
+        // 영문으로 남은 단어는 한글 후보를 모두 돈 뒤 친 그대로로, 한글로 바뀐 단어는 친 그대로부터 간다
+        type("ask")
+        XCTAssertEqual(space(), .pass)
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 3, insert: "나 ", then: nil))
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 3, insert: "ㅁ나 ", then: nil))
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 3, insert: "ask ", then: nil))
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 3, insert: "나 ", then: nil))
+        _ = session.handle(.reset)
+        type("dkssud")
+        _ = space()
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 3, insert: "dkssud ", then: nil))
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 7, insert: "안녕 ", then: nil))
+    }
+
+    func testFlipKeyWithNothingToChange() {
+        XCTAssertEqual(session.handle(.flip), .consume)
+        type("1+2")
+        XCTAssertEqual(session.handle(.flip), .consume)
+        XCTAssertEqual(session.token, "1+2")
+        _ = session.handle(.reset)
+        type("dkssud")
+        _ = session.handle(.enter([]))
+        XCTAssertEqual(session.handle(.flip), .consume)
+    }
+
+    func testFlippedWordThenTyping() {
+        // 바꾼 단어 뒤에 붙여 친 글자는 새 단어다
+        type("1")
+        XCTAssertEqual(session.handle(.flip), .consume)
+        _ = session.handle(.reset)
+        type("dkssud")
+        _ = session.handle(.flip)
+        type("gktpdy")
+        XCTAssertEqual(space(), .rewrite(delete: 6, insert: "하세요 ", then: nil))
+        // 친 그대로로 되돌린 단어는 Backspace로 다시 열린다(공백이 없으므로 마지막 글자가 지워진다)
+        _ = session.handle(.reset)
+        type("dkssud")
+        _ = session.handle(.flip)
+        _ = session.handle(.flip)
+        XCTAssertEqual(session.handle(.backspace), .pass)
+        XCTAssertEqual(session.token, "dkssu")
+    }
+
+    func testShiftSpaceFlipCanBeTurnedOff() {
+        session.shiftSpaceFlips = false
+        type("ask")
+        XCTAssertEqual(space(shift: true), .pass)
+        XCTAssertEqual(space(shift: true, at: 11), .pass)
+        type("dkssud")
+        XCTAssertEqual(space(shift: true, at: 12), .rewrite(delete: 6, insert: "안녕 ", then: nil))
+    }
+
+    func testSymbolPrefixAndSegments() {
+        type("+enqjftlr")
+        XCTAssertEqual(space(), .rewrite(delete: 8, insert: "두벌식 ", then: nil))
+        type("@dkssud")
+        XCTAssertEqual(space(), .rewrite(delete: 6, insert: "안녕 ", then: nil))
+        for word in ["~/dl", "./dl", "-rf", "$dl", "gks/dud"] {
+            type(word)
+            XCTAssertEqual(space(), .pass, word)
+        }
+        // 자동으로 바꾸지 않는 꼴도 바꾸기 키로는 덩이마다 바꾸고 되돌린다
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 8, insert: "한/영 ", then: nil))
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 4, insert: "gks/영 ", then: nil))
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 2, insert: "dud ", then: nil))
+        type("gks/dud")
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 7, insert: "한/영", then: nil))
+        _ = session.handle(.reset)
+        type("~/dl")
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 2, insert: "이", then: nil))
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 1, insert: "dl", then: nil))
+    }
+
+    func testDocumentTailDropsKeysTheAppDidNotInsert() {
+        // Vim, evil normal mode의 i는 앱 글에 들어가지 않는다
+        type("idkssud")
+        session.documentTail = "x dkssud"
+        XCTAssertEqual(space(), .rewrite(delete: 6, insert: "안녕 ", then: nil))
+        type("ciwrmf")
+        session.documentTail = "ab rmf"
+        XCTAssertEqual(space(), .rewrite(delete: 3, insert: "글 ", then: nil))
+        // normal mode 명령만 친 것은 앱 글에 없으므로 건드리지 않는다
+        type("gg")
+        session.documentTail = "xy"
+        XCTAssertEqual(space(), .pass)
+        // 앱이 알려 주지 않으면 친 키가 모두 들어갔다고 본다
+        type("dkssud")
+        XCTAssertEqual(space(), .rewrite(delete: 6, insert: "안녕 ", then: nil))
+    }
+
+    func testPreviewDropsKeysTheAppDidNotInsert() {
+        type("idkssud")
+        XCTAssertEqual(session.preview(tail: "x dkssu"), "안녕")
+        XCTAssertEqual(session.preview(tail: "x dkssud"), "안녕")
+        XCTAssertEqual(session.preview() == "안녕", false)
+    }
+
+    func testDocumentTailAcceptsDrawnTrailingSpace() {
+        // nvim이 줄 끝 공백을 listchars로 그리면 터미널은 그 글자를 알려 준다
+        type("dkssud")
+        XCTAssertEqual(space(), .rewrite(delete: 6, insert: "안녕 ", then: nil))
+        session.documentTail = "x 안녕\u{00B7}"
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 3, insert: "dkssud ", then: nil))
+    }
+
+    func testDocumentTailGuardsLastWord() {
+        type("ask")
+        _ = space()
+        session.documentTail = "something else"
+        XCTAssertEqual(session.handle(.flip), .consume)
+        XCTAssertEqual(session.handle(.flip), .consume)
+    }
+
+    func testStackedParticlesAndNamesWithDigits() {
+        type("Emacsdpaks")
+        XCTAssertEqual(space(), .rewrite(delete: 5, insert: "에만 ", then: nil))
+        type("gitdptjsms")
+        XCTAssertEqual(space(), .rewrite(delete: 7, insert: "에서는 ", then: nil))
+        type("F19rk")
+        XCTAssertEqual(space(), .rewrite(delete: 2, insert: "가 ", then: nil))
+        type("utf8dp")
+        XCTAssertEqual(space(), .rewrite(delete: 2, insert: "에 ", then: nil))
+        for word in ["ipv4", "md5sum", "k8s", "py3k", "x86"] {
+            type(word)
+            XCTAssertEqual(space(), .pass, word)
+        }
+        // 조사가 아니면 자동으로는 두고, 바꾸기 키로 뒤 덩이만 바꿀 수 있다
+        type("H100rkqt")
+        XCTAssertEqual(space(), .pass)
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 5, insert: "값 ", then: nil))
+    }
+
+    func testFlipReachesWordsGluedWithoutSpace() {
+        // 자동으로는 영문으로 두고, 바꾸기 키 한 번에 붙여 친 두 낱말로 바꾼다
+        for (keys, delete, insert) in [("HTTPdycjd", 6, "요청 "), ("Simedlqfurrl", 9, "입력기 "), ("Gitwjwkdth", 8, "저장소 "),
+                                       ("dkssudAPI", 10, "안녕API "), ("tjqltmAPI", 10, "서비스API ")] {
+            type(keys)
+            XCTAssertEqual(space(), .pass, keys)
+            XCTAssertEqual(session.handle(.flip), .rewrite(delete: delete, insert: insert, then: nil), keys)
+        }
+        // 전체가 한글로 읽히는 단어와 영어+조사는 그대로다
+        let detector = AutoSwitchDetector(lists: .builtin)
+        XCTAssertEqual(detector.flipOrder(core: "dkssudgktpdy").map { $0.hangul }, ["안녕하세요", ""])
+        XCTAssertEqual(detector.candidates(core: "macOSdptj").first { $0.language == .korean }, TokenVerdict.korean("에서", keep: 5))
+    }
+
+    func testUserWordFilesReloadWhenChanged() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("sime-words-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let files = UserWordFiles(directory: dir)
+        XCTAssertEqual(files.english, [])
+        try "# 늘 영문\ncorfu\n\n  vertico  \n".write(to: dir.appendingPathComponent("english.txt"), atomically: true, encoding: .utf8)
+        XCTAssertFalse(files.refresh(now: Date()), "간격 안에서는 다시 보지 않는다")
+        XCTAssertTrue(files.refresh(now: Date().addingTimeInterval(2)))
+        XCTAssertEqual(files.english, ["corfu", "vertico"])
+        XCTAssertFalse(files.refresh(now: Date().addingTimeInterval(4)), "바뀌지 않았으면 다시 읽지 않는다")
+
+        let detector = AutoSwitchDetector(lists: AutoSwitchLists.current(files))
+        XCTAssertEqual(detector.verdict(core: "corfu"), .english)
+        XCTAssertEqual(AutoSwitchDetector(lists: .builtin).verdict(core: "corfu").language, .korean)
+    }
+
+    func testDigitsWithParticle() {
+        type("1dmf")
+        XCTAssertEqual(space(), .rewrite(delete: 3, insert: "을 ", then: nil))
+        type("3ro")
+        XCTAssertEqual(space(), .rewrite(delete: 2, insert: "개 ", then: nil))
+        type("2024sus")
+        XCTAssertEqual(space(), .rewrite(delete: 3, insert: "년 ", then: nil))
+        type("1.5qns")
+        XCTAssertEqual(space(), .rewrite(delete: 3, insert: "분 ", then: nil))
+        for word in ["10am", "100ms", "3d", "64bit", "1st", "2fa"] {
+            type(word)
+            XCTAssertEqual(space(), .pass, word)
+        }
+    }
+
     func testShiftSpaceWithNothingPasses() {
         XCTAssertEqual(space(shift: true), .pass)
         type("dkssud")
@@ -242,6 +433,40 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(space(shift: true, at: 1.1), .rewrite(delete: 2, insert: "햬 ", then: nil))
     }
 
+    func testBackspaceReopensEnglishWord() {
+        type("dkssdu")
+        XCTAssertEqual(space(), .pass)
+        XCTAssertEqual(session.handle(.backspace), .pass)
+        XCTAssertEqual(session.token, "dkssdu")
+        _ = session.handle(.backspace)
+        _ = session.handle(.backspace)
+        type("ud")
+        XCTAssertEqual(space(), .rewrite(delete: 6, insert: "안녕 ", then: nil))
+    }
+
+    func testBackspaceDoesNotReopenConvertedWord() {
+        type("dkssud")
+        _ = space()
+        XCTAssertEqual(session.handle(.backspace), .pass)
+        XCTAssertEqual(session.token, "")
+        type("ls")
+        XCTAssertEqual(space(), .pass)
+    }
+
+    func testReopenedWordKeepsContext() {
+        type("dlrj")
+        _ = space()
+        type("dkssdu")
+        _ = space()
+        _ = session.handle(.backspace)
+        _ = session.handle(.backspace)
+        _ = session.handle(.backspace)
+        type("ud")
+        _ = space()
+        type("go")
+        XCTAssertEqual(session.handle(.enter([])), .rewrite(delete: 2, insert: "해", then: .enter([])))
+    }
+
     func testBackspaceEditsToken() {
         type("dkssudx")
         _ = session.handle(.backspace)
@@ -250,70 +475,51 @@ final class AutoSwitchSessionTests: XCTestCase {
 
     func testPreview() {
         type("dkssud")
-        XCTAssertEqual(session.preview()?.text, "안녕")
-        XCTAssertEqual(session.preview()?.converts, true)
+        XCTAssertEqual(session.preview(), "안녕")
         _ = session.handle(.reset)
+        // 영문으로 남는 단어는 한글로 읽혀도(솓) 미리보기를 띄우지 않는다
         type("the")
-        XCTAssertEqual(session.preview()?.text, "솓")
-        XCTAssertEqual(session.preview()?.converts, false)
+        XCTAssertNil(session.preview())
         _ = session.handle(.reset)
         type("ls")
         XCTAssertNil(session.preview())
     }
 
-    func testContextWordFollowsNextWord() {
+    func testCommandLikeWordsConvertAndFlipBack() {
+        // 명령, alias와 겹치는 짧은 단어도 다른 단어처럼 바로 바꾸고, 명령은 앱이 알리거나 바꾸기 키로 되돌린다
+        type("dl")
+        XCTAssertEqual(session.preview(), "이")
+        XCTAssertEqual(space(), .rewrite(delete: 2, insert: "이 ", then: nil))
+        type("qkdtlr")
+        XCTAssertEqual(space(), .rewrite(delete: 6, insert: "방식 ", then: nil))
         type("rm")
-        XCTAssertEqual(space(), .pass)
-        type("-rf")
-        XCTAssertEqual(space(), .pass)
+        XCTAssertEqual(space(), .rewrite(delete: 2, insert: "그 ", then: nil))
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 2, insert: "rm ", then: nil))
         _ = session.handle(.reset)
+        // 앱이 명령 키라고 알리면(reset) 그 단어는 바꾸지 않는다
         type("rm")
-        XCTAssertEqual(session.preview()?.text, "그")
-        XCTAssertEqual(session.preview()?.converts, false)
-        XCTAssertEqual(space(), .pass)
-        type("vkdlf")
-        XCTAssertEqual(space(), .rewrite(delete: 8, insert: "그 파일 ", then: nil))
-        type("go")
-        XCTAssertEqual(space(), .rewrite(delete: 2, insert: "해 ", then: nil))
-    }
-
-    func testContextWordFollowsPreviousWord() {
-        type("dlrj")
-        _ = space()
-        type("go")
-        XCTAssertEqual(session.preview()?.converts, true)
-        XCTAssertEqual(session.handle(.enter([])), .rewrite(delete: 2, insert: "해", then: .enter([])))
-        type("go")
-        XCTAssertEqual(session.handle(.enter([])), .pass)
-        type("git")
-        _ = space()
-        type("to")
-        XCTAssertEqual(space(), .pass)
-        type("origin")
-        XCTAssertEqual(space(), .pass)
-    }
-
-    func testContextWordBeforeNextWordWithEnter() {
-        type("go")
-        _ = space()
-        type("qhk")
-        XCTAssertEqual(session.handle(.enter([])), .rewrite(delete: 6, insert: "해 봐", then: .enter([])))
-    }
-
-    func testShiftSpaceDecidesPendingContextWord() {
-        type("rm")
-        _ = space()
-        XCTAssertEqual(space(shift: true, at: 11), .rewrite(delete: 3, insert: "그 ", then: nil))
-        type("vkdlf")
-        XCTAssertEqual(space(at: 12), .rewrite(delete: 5, insert: "파일 ", then: nil))
-    }
-
-    func testPendingDroppedByReset() {
-        type("rm")
-        _ = space()
         _ = session.handle(.reset)
+        XCTAssertEqual(space(), .pass)
+    }
+
+    func testHeldWordStaysEnglishButFlips() {
+        // zsh 명령줄처럼 앱이 명령이라고 알린 단어는 Space에서 바꾸지 않고, 바꾸기 키로는 바꾼다
+        type("rm")
+        session.holdEnglish()
+        XCTAssertNil(session.preview())
+        XCTAssertEqual(space(), .pass)
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 3, insert: "그 ", then: nil))
+        // 다음 단어에는 걸리지 않는다
         type("vkdlf")
         XCTAssertEqual(space(), .rewrite(delete: 5, insert: "파일 ", then: nil))
+        // 단어가 끝난 뒤 온 알림은 다음 단어에 걸지 않는다
+        session.holdEnglish()
+        type("dl")
+        XCTAssertEqual(space(), .rewrite(delete: 2, insert: "이 ", then: nil))
+        // 치는 중에 누른 바꾸기 키도 바꾼다
+        type("gks")
+        session.holdEnglish()
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 3, insert: "한", then: nil))
     }
 
     func testEspansoTriggerStaysEnglish() {

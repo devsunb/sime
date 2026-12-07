@@ -24,8 +24,8 @@ final class OptHandler: NSObject {
         static let dubeolDouble = "dubeolDouble"
         static let inputDeltaThreshold = "inputDeltaThreshold"
         static let preview = "preview"
-        static let englishWords = "englishWords"
-        static let hangulWords = "hangulWords"
+        static let flipKey = "flipKey"
+        static let shiftSpaceFlip = "shiftSpaceFlip"
     }
 
     // MARK: - Properties
@@ -63,7 +63,9 @@ final class OptHandler: NSObject {
             Keys.processOnKeyUp: 0,
             Keys.dubeolDouble: 0,
             Keys.inputDeltaThreshold: 150,
-            Keys.preview: 1
+            Keys.preview: 1,
+            Keys.flipKey: 0x50,
+            Keys.shiftSpaceFlip: 1
         ])
     }
 
@@ -81,6 +83,11 @@ final class OptHandler: NSObject {
         defaults.addObserver(self, forKeyPath: Keys.inputDeltaThreshold, options: [.new], context: nil)
     }
 
+    /// 자판을 바꾼다. defaults 관찰이 받아 keyboardDidChange 알림을 보낸다.
+    func setKeyboard(_ tag: Int) {
+        defaults.set(tag, forKey: Keys.keyboard)
+    }
+
     // MARK: - Auto Switch
 
     /// 한영 자동 모드의 미리보기 창을 보일지. 바꾸면 다음 키부터 반영된다.
@@ -88,9 +95,14 @@ final class OptHandler: NSObject {
         defaults.integer(forKey: Keys.preview) != 0
     }
 
-    /// 문자열 배열 설정. 입력기를 다시 고를 때(다른 창으로 옮길 때) 다시 읽는다.
-    func stringList(_ key: String) -> [String] {
-        defaults.stringArray(forKey: key) ?? []
+    /// 한영 자동 모드의 바꾸기 키 코드(기본 F19). 음수면 쓰지 않는다. 바꾸면 다음 키부터 반영된다.
+    var flipKeyCode: Int {
+        defaults.integer(forKey: Keys.flipKey)
+    }
+
+    /// Shift+Space를 바꾸기로 쓸지. 바꾸면 다음 키부터 반영된다.
+    var shiftSpaceFlipEnabled: Bool {
+        defaults.integer(forKey: Keys.shiftSpaceFlip) != 0
     }
 
     // MARK: - KVO
