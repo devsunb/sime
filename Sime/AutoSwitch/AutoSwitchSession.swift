@@ -38,8 +38,8 @@ enum SessionAction: Equatable {
     case rewrite(delete: Int, insert: String, then: BoundaryKey?)
 }
 
-/// 영문 우선 모드의 상태. 키는 앱에 바로 넘기고, 경계 키에서 토큰을 한글로 바꿀지 정한다.
-final class EnglishFirstSession {
+/// 한영 자동 모드의 상태. 키는 앱에 바로 넘기고, 경계 키에서 토큰을 한글로 바꿀지 정한다.
+final class AutoSwitchSession {
     /// Shift로 친 글자 바로 뒤의 Shift+Space는 Shift를 늦게 뗀 것으로 본다.
     static let shiftRolloverInterval: TimeInterval = 0.35
 
@@ -55,7 +55,7 @@ final class EnglishFirstSession {
         let verdict: TokenVerdict
     }
 
-    let detector: EnglishFirstDetector
+    let detector: AutoSwitchDetector
 
     private(set) var token = ""
     private var last: Committed?
@@ -65,7 +65,7 @@ final class EnglishFirstSession {
     /// 옆 단어를 기다리며 영문으로 둔 바로 앞 단어(rm, go 등). 다음 단어가 한글이면 함께 바꾼다.
     private var pending: ParsedToken?
 
-    init(detector: EnglishFirstDetector) {
+    init(detector: AutoSwitchDetector) {
         self.detector = detector
     }
 
@@ -78,9 +78,9 @@ final class EnglishFirstSession {
         if waits { return (detector.contextVerdict(core: parsed.core, hangul: true).render(parsed), false) }
         if verdict.language == .hangul { return (verdict.render(parsed), true) }
         let next = detector.next(after: verdict, core: parsed.core)
-        let core = EnglishFirstDetector.undoShiftRollover(parsed.core)
+        let core = AutoSwitchDetector.undoShiftRollover(parsed.core)
         guard next.language == .hangul,
-              StrictDubeol.isComplete(core) || EnglishFirstDetector.isJamoExpression(next.hangul) else {
+              StrictDubeol.isComplete(core) || AutoSwitchDetector.isJamoExpression(next.hangul) else {
             return nil
         }
         return (next.render(parsed), false)

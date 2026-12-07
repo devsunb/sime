@@ -81,9 +81,9 @@ final class OptHandler: NSObject {
         defaults.addObserver(self, forKeyPath: Keys.inputDeltaThreshold, options: [.new], context: nil)
     }
 
-    // MARK: - English First
+    // MARK: - Auto Switch
 
-    /// 영문 우선 모드의 미리보기 창을 보일지. 바꾸면 다음 키부터 반영된다.
+    /// 한영 자동 모드의 미리보기 창을 보일지. 바꾸면 다음 키부터 반영된다.
     var previewEnabled: Bool {
         defaults.integer(forKey: Keys.preview) != 0
     }

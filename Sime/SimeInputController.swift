@@ -32,7 +32,7 @@ private enum KeyCode {
     static let f11: UInt16 = 0x67
     static let f12: UInt16 = 0x6F
 
-    /// 영문 우선 모드에서 치던 단어를 확정한 뒤 다시 보내는 이동 키
+    /// 한영 자동 모드에서 치던 단어를 확정한 뒤 다시 보내는 이동 키
     static let moveKeys: Set<UInt16> = [leftArrow, rightArrow, downArrow, upArrow, home, end, pageUp, pageDown]
 
     static let compositionKeys: Set<UInt16> = [
@@ -68,12 +68,12 @@ open class SimeInputController: IMKInputController {
     private var keyUpDelta: TimeInterval = 0
     private var keyUpMonitor: Any?
 
-    private lazy var englishFirst = EnglishFirstSession(detector: EnglishFirstDetector(lists: .builtin))
+    private lazy var autoSwitch = AutoSwitchSession(detector: AutoSwitchDetector(lists: .builtin))
     private let rewriter = KeystrokeRewriter()
     private lazy var previewPanel = PreviewPanel()
 
-    private var isEnglishFirst: Bool {
-        OptHandler.shared.keyboardTag == KeyboardKind.englishFirst.rawValue
+    private var isAutoSwitch: Bool {
+        OptHandler.shared.keyboardTag == KeyboardKind.autoSwitch.rawValue
     }
 
     // MARK: - Initialization
@@ -173,14 +173,14 @@ open class SimeInputController: IMKInputController {
         let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
         let flags = event.flags
 
-        if isEnglishFirst {
+        if isAutoSwitch {
             // 앱 메뉴가 먼저 가져가 handle에 오지 않는 단축키도 커서를 옮길 수 있으므로 토큰을 버린다
             // Enter, Tab, 이동 키는 수정키가 있어도 handle에서 경계로 다룬다(Shift/Opt+Enter 개행, Shift+방향키 선택)
             let boundary = keyCode == KeyCode.enter || keyCode == KeyCode.keypadEnter || keyCode == KeyCode.tab
                 || KeyCode.moveKeys.contains(keyCode)
             let modified = flags.contains(.maskCommand) || flags.contains(.maskAlternate) || flags.contains(.maskControl)
             if !rewriter.isBusy, !boundary, KeyCode.compositionKeys.contains(keyCode) || modified {
-                resetEnglishFirst()
+                resetAutoSwitch()
             }
             return
         }
@@ -201,11 +201,11 @@ open class SimeInputController: IMKInputController {
 
     @objc private func keyboardDidChange(_ notification: Notification) {
         guard let tag = notification.userInfo?["tag"] as? Int else { return }
-        resetEnglishFirst()
+        resetAutoSwitch()
         hangul.flush()
         hangul.stop()
         hangul.start(tag)
-        if tag == KeyboardKind.englishFirst.rawValue { configureEnglishFirst(client()) }
+        if tag == KeyboardKind.autoSwitch.rawValue { configureAutoSwitch(client()) }
     }
 
     @objc private func processOnKeyUpDidChange(_ notification: Notification) {
@@ -225,13 +225,13 @@ open class SimeInputController: IMKInputController {
         SimeInputController.activeController = self
         hangul = Hangul()
         hangul.start(OptHandler.shared.keyboardTag)
-        if isEnglishFirst { configureEnglishFirst(sender) }
+        if isAutoSwitch { configureAutoSwitch(sender) }
     }
 
     override open func deactivateServer(_ sender: Any!) {
         super.deactivateServer(sender)
         rewriter.cancel()
-        resetEnglishFirst()
+        resetAutoSwitch()
         hangul.flush()
         updateDisplay(sender)
         hangul.stop()
@@ -239,7 +239,7 @@ open class SimeInputController: IMKInputController {
     }
 
     override open func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
-        if isEnglishFirst { return handleEnglishFirst(event, sender) }
+        if isAutoSwitch { return handleAutoSwitch(event, sender) }
         switch event.type {
         case .keyDown:
             let eaten = handleKeyDown(event, sender)
@@ -255,8 +255,8 @@ open class SimeInputController: IMKInputController {
     }
 
     override open func commitComposition(_ sender: Any!) {
-        if isEnglishFirst {
-            if !rewriter.isBusy { resetEnglishFirst() }
+        if isAutoSwitch {
+            if !rewriter.isBusy { resetAutoSwitch() }
             return
         }
         hangul.flush()
@@ -371,38 +371,38 @@ open class SimeInputController: IMKInputController {
         process(client, ascii)
     }
 
-    // MARK: - English First
+    // MARK: - Auto Switch
 
-    private func configureEnglishFirst(_ sender: Any!) {
+    private func configureAutoSwitch(_ sender: Any!) {
         let client = sender as? IMKTextInput
-        englishFirst.detector.lists = EnglishFirstLists.current()
-        englishFirst.reset()
-        Log.shared.debug("[EnglishFirst] activate client=\(client?.bundleIdentifier() ?? "nil")")
+        autoSwitch.detector.lists = AutoSwitchLists.current()
+        autoSwitch.reset()
+        Log.shared.debug("[AutoSwitch] activate client=\(client?.bundleIdentifier() ?? "nil")")
     }
 
-    private func resetEnglishFirst() {
-        englishFirst.reset()
+    private func resetAutoSwitch() {
+        autoSwitch.reset()
         previewPanel.hide()
     }
 
-    private func handleEnglishFirst(_ event: NSEvent, _ sender: Any!) -> Bool {
+    private func handleAutoSwitch(_ event: NSEvent, _ sender: Any!) -> Bool {
         if let consumed = rewriter.intercept(event) { return consumed }
         // 비밀번호 입력 중에는 토큰을 기록하지도, 미리 보이지도, 바꾸지도 않는다
         if IsSecureEventInputEnabled() {
-            resetEnglishFirst()
+            resetAutoSwitch()
             return false
         }
         guard event.type == .keyDown else {
-            resetEnglishFirst()
+            resetAutoSwitch()
             return false
         }
         let key = sessionKey(for: event)
-        let action = englishFirst.handle(key)
+        let action = autoSwitch.handle(key)
         if case .character = key {} else {
-            Log.shared.debug("[EnglishFirst] key=\(event.keyCode) repeat=\(event.isARepeat) token=\(englishFirst.token.count)")
+            Log.shared.debug("[AutoSwitch] key=\(event.keyCode) repeat=\(event.isARepeat) token=\(autoSwitch.token.count)")
         }
         if case .character = key, event.isARepeat {
-            Log.shared.debug("[EnglishFirst] repeat key=\(event.keyCode) token=\(englishFirst.token.count)")
+            Log.shared.debug("[AutoSwitch] repeat key=\(event.keyCode) token=\(autoSwitch.token.count)")
         }
         let consumed = perform(action, sender)
         updatePreview(sender)
@@ -436,7 +436,7 @@ open class SimeInputController: IMKInputController {
               ch != "\t", ch != " " else { return .reset }
         // Espanso처럼 다른 프로그램이 글을 키 이벤트로 넣으면 키 코드와 글자가 다르다. 그 글은 단어로 보지 않는다.
         if let characters = event.characters, characters.lowercased() != ascii.lowercased() {
-            Log.shared.debug("[EnglishFirst] 키 코드와 글자가 다른 입력, 단어를 버림")
+            Log.shared.debug("[AutoSwitch] 키 코드와 글자가 다른 입력, 단어를 버림")
             return .reset
         }
         return .character(ch, shift: shift, time: event.timestamp)
@@ -448,17 +448,17 @@ open class SimeInputController: IMKInputController {
             return false
         case let .insert(text):
             guard let client = sender as? IMKTextInput else {
-                Log.shared.error("[EnglishFirst] 클라이언트가 없어 글을 넣지 못함")
+                Log.shared.error("[AutoSwitch] 클라이언트가 없어 글을 넣지 못함")
                 return false
             }
             client.insertText(text, replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
             return true
         case let .rewrite(delete, insert, then):
             guard let client = sender as? IMKTextInput else {
-                Log.shared.error("[EnglishFirst] 클라이언트가 없어 바꾸지 못함")
+                Log.shared.error("[AutoSwitch] 클라이언트가 없어 바꾸지 못함")
                 return false
             }
-            Log.shared.debug("[EnglishFirst] rewrite delete=\(delete) insert=\(insert.count)")
+            Log.shared.debug("[AutoSwitch] rewrite delete=\(delete) insert=\(insert.count)")
             rewriter.start(deleteCount: delete, text: insert, then: then, client: client)
             return true
         }
@@ -466,7 +466,7 @@ open class SimeInputController: IMKInputController {
 
     private func updatePreview(_ sender: Any!) {
         guard OptHandler.shared.previewEnabled, !rewriter.isBusy,
-              let client = sender as? IMKTextInput, let preview = englishFirst.preview() else {
+              let client = sender as? IMKTextInput, let preview = autoSwitch.preview() else {
             previewPanel.hide()
             return
         }
