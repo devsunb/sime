@@ -11,7 +11,7 @@ SimeTests/
 ├── KeyboardDubeolTests.swift     # 두벌식 키보드 테스트
 ├── KeyboardSemoiTests.swift      # 세모이 키보드 테스트
 ├── HangulTests.swift             # Hangul 통합 테스트
-└── EnglishFirstTests.swift       # 영문 우선 모드 판정과 상태
+└── AutoSwitchTests.swift         # 한영 자동 모드 판정과 상태
 ```
 
 ## 테스트 영역

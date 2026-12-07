@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""영문 우선 모드(keyboard=2)가 쓰는 영어 단어 목록을 만든다.
+"""한영 자동 모드(keyboard=2)가 쓰는 영어 단어 목록을 만든다.
 
-출력: Sime/EnglishFirst/EnglishWordList.swift
+출력: Sime/AutoSwitch/EnglishWordList.swift
 
 입력:
 - /usr/share/dict/words: macOS의 Webster's 2nd (public domain), 네 글자 이상만 쓴다.
@@ -164,7 +164,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--haneul-dir', required=True, help='english_common.txt, english_supplement.txt가 있는 폴더')
     ap.add_argument('--korean-corpus', required=True, help='한국어 글(.md/.org/.txt)이 있는 폴더')
-    ap.add_argument('--out', default='Sime/EnglishFirst/EnglishWordList.swift')
+    ap.add_argument('--out', default='Sime/AutoSwitch/EnglishWordList.swift')
     args = ap.parse_args()
 
     haneul = pathlib.Path(args.haneul_dir)

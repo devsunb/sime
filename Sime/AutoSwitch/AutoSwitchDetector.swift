@@ -67,7 +67,7 @@ final class DubeolComposer {
         hangul.flush()
         let units = hangul.consumeCommit()
         let text = String(utf16CodeUnits: units, count: units.count)
-        return (text, EnglishFirstDetector.isCompleteHangul(text))
+        return (text, AutoSwitchDetector.isCompleteHangul(text))
     }
 }
 
@@ -144,9 +144,9 @@ enum StrictDubeol {
     }
 }
 
-// MARK: - EnglishFirstLists
+// MARK: - AutoSwitchLists
 
-struct EnglishFirstLists {
+struct AutoSwitchLists {
     var english: Set<String>
     var splitBlock: Set<String>
     var wholeWords: Set<String>
@@ -159,7 +159,7 @@ struct EnglishFirstLists {
         Set(literal.split(separator: "\n").map(String.init).filter { !$0.isEmpty })
     }
 
-    static let builtin = EnglishFirstLists(
+    static let builtin = AutoSwitchLists(
         english: words(EnglishWordList.english),
         splitBlock: words(EnglishWordList.splitBlock),
         wholeWords: words(EnglishWordList.wholeWords),
@@ -168,7 +168,7 @@ struct EnglishFirstLists {
     )
 
     /// 기본 목록에 사용자 설정(defaults)을 더한다.
-    static func current() -> EnglishFirstLists {
+    static func current() -> AutoSwitchLists {
         let opts = OptHandler.shared
         var lists = builtin
         lists.userEnglish = Set(opts.stringList(OptHandler.Keys.englishWords))
@@ -177,10 +177,10 @@ struct EnglishFirstLists {
     }
 }
 
-// MARK: - EnglishFirstDetector
+// MARK: - AutoSwitchDetector
 
 /// 영문으로 친 토큰을 한글로 바꿀지 정한다.
-final class EnglishFirstDetector {
+final class AutoSwitchDetector {
     static let shiftedKoreanKeys: Set<Character> = ["Q", "W", "E", "R", "T", "O", "P"]
 
     /// 같은 자모를 되풀이하는 표현(ㅋㅋ, ㅇㅇ, ㅠㅠ 등)에 쓰는 자모
@@ -198,10 +198,10 @@ final class EnglishFirstDetector {
         "n.n": "ㅜ.ㅜ", "b.b": "ㅠ.ㅠ", "m.m": "ㅡ.ㅡ", "n_n": "ㅜ_ㅜ", "b_b": "ㅠ_ㅠ",
     ]
 
-    var lists: EnglishFirstLists
+    var lists: AutoSwitchLists
     private let composer: DubeolComposer
 
-    init(lists: EnglishFirstLists, composer: DubeolComposer = DubeolComposer()) {
+    init(lists: AutoSwitchLists, composer: DubeolComposer = DubeolComposer()) {
         self.lists = lists
         self.composer = composer
     }

@@ -16,7 +16,7 @@ enum KeyboardFactory {
             keyboard = KeyboardDubeol()
         case .semoi:
             keyboard = KeyboardSemoi()
-        case .englishFirst:
+        case .autoSwitch:
             keyboard = KeyboardDubeol()
         }
 

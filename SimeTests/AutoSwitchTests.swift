@@ -1,11 +1,11 @@
 import XCTest
 
-final class EnglishFirstDetectorTests: XCTestCase {
-    private var detector: EnglishFirstDetector!
+final class AutoSwitchDetectorTests: XCTestCase {
+    private var detector: AutoSwitchDetector!
 
     override func setUp() {
         super.setUp()
-        detector = EnglishFirstDetector(lists: .builtin)
+        detector = AutoSwitchDetector(lists: .builtin)
     }
 
     private func verdict(_ core: String) -> TokenVerdict {
@@ -134,12 +134,12 @@ final class EnglishFirstDetectorTests: XCTestCase {
     }
 }
 
-final class EnglishFirstSessionTests: XCTestCase {
-    private var session: EnglishFirstSession!
+final class AutoSwitchSessionTests: XCTestCase {
+    private var session: AutoSwitchSession!
 
     override func setUp() {
         super.setUp()
-        session = EnglishFirstSession(detector: EnglishFirstDetector(lists: .builtin))
+        session = AutoSwitchSession(detector: AutoSwitchDetector(lists: .builtin))
     }
 
     private func type(_ text: String, at time: TimeInterval = 0) {

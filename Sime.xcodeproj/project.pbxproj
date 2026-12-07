@@ -45,11 +45,11 @@
 		CF6561FD28D1AE590085AC8D /* Keyboards.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF6561FC28D1AE590085AC8D /* Keyboards.swift */; };
 		24EF00112F0113160007EF11 /* EnglishWordList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00012F0113160007EF01 /* EnglishWordList.swift */; };
 		24EF00212F0113160007EF21 /* EnglishWordList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00012F0113160007EF01 /* EnglishWordList.swift */; };
-		24EF00122F0113160007EF12 /* EnglishFirstDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00022F0113160007EF02 /* EnglishFirstDetector.swift */; };
-		24EF00222F0113160007EF22 /* EnglishFirstDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00022F0113160007EF02 /* EnglishFirstDetector.swift */; };
-		24EF00132F0113160007EF13 /* EnglishFirstSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00032F0113160007EF03 /* EnglishFirstSession.swift */; };
-		24EF00232F0113160007EF23 /* EnglishFirstSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00032F0113160007EF03 /* EnglishFirstSession.swift */; };
-		24EF00142F0113160007EF14 /* EnglishFirstIO.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00042F0113160007EF04 /* EnglishFirstIO.swift */; };
+		24EF00122F0113160007EF12 /* AutoSwitchDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00022F0113160007EF02 /* AutoSwitchDetector.swift */; };
+		24EF00222F0113160007EF22 /* AutoSwitchDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00022F0113160007EF02 /* AutoSwitchDetector.swift */; };
+		24EF00132F0113160007EF13 /* AutoSwitchSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00032F0113160007EF03 /* AutoSwitchSession.swift */; };
+		24EF00232F0113160007EF23 /* AutoSwitchSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00032F0113160007EF03 /* AutoSwitchSession.swift */; };
+		24EF00142F0113160007EF14 /* AutoSwitchIO.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00042F0113160007EF04 /* AutoSwitchIO.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -80,9 +80,9 @@
 		CF6561F828D1AE240085AC8D /* Hangul.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Hangul.swift; sourceTree = "<group>"; };
 		CF6561FC28D1AE590085AC8D /* Keyboards.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Keyboards.swift; sourceTree = "<group>"; };
 		24EF00012F0113160007EF01 /* EnglishWordList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnglishWordList.swift; sourceTree = "<group>"; };
-		24EF00022F0113160007EF02 /* EnglishFirstDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnglishFirstDetector.swift; sourceTree = "<group>"; };
-		24EF00032F0113160007EF03 /* EnglishFirstSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnglishFirstSession.swift; sourceTree = "<group>"; };
-		24EF00042F0113160007EF04 /* EnglishFirstIO.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnglishFirstIO.swift; sourceTree = "<group>"; };
+		24EF00022F0113160007EF02 /* AutoSwitchDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoSwitchDetector.swift; sourceTree = "<group>"; };
+		24EF00032F0113160007EF03 /* AutoSwitchSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoSwitchSession.swift; sourceTree = "<group>"; };
+		24EF00042F0113160007EF04 /* AutoSwitchIO.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoSwitchIO.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -131,7 +131,7 @@
 				24LOC0012D90000000000002 /* InfoPlist.strings */,
 				24ICON012D90000000000001 /* icon.tiff */,
 				CF6561F728D1AE010085AC8D /* Automata */,
-				24EF00002F0113160007EF00 /* EnglishFirst */,
+				24EF00002F0113160007EF00 /* AutoSwitch */,
 				CF39BCB028C49D3800CB35AE /* Info.plist */,
 				24E000002D9F000000000001 /* Main.swift */,
 				CF39BCA128C42D7200CB35AE /* AppDelegate.swift */,
@@ -164,15 +164,15 @@
 			path = Automata;
 			sourceTree = "<group>";
 		};
-		24EF00002F0113160007EF00 /* EnglishFirst */ = {
+		24EF00002F0113160007EF00 /* AutoSwitch */ = {
 			isa = PBXGroup;
 			children = (
 				24EF00012F0113160007EF01 /* EnglishWordList.swift */,
-				24EF00022F0113160007EF02 /* EnglishFirstDetector.swift */,
-				24EF00032F0113160007EF03 /* EnglishFirstSession.swift */,
-				24EF00042F0113160007EF04 /* EnglishFirstIO.swift */,
+				24EF00022F0113160007EF02 /* AutoSwitchDetector.swift */,
+				24EF00032F0113160007EF03 /* AutoSwitchSession.swift */,
+				24EF00042F0113160007EF04 /* AutoSwitchIO.swift */,
 			);
-			path = EnglishFirst;
+			path = AutoSwitch;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -296,8 +296,8 @@
 				24TEST0B2F0113160007DF0B /* Hangul.swift in Sources */,
 				24TEST0C2F0113160007DF0C /* Keyboards.swift in Sources */,
 				24EF00212F0113160007EF21 /* EnglishWordList.swift in Sources */,
-				24EF00222F0113160007EF22 /* EnglishFirstDetector.swift in Sources */,
-				24EF00232F0113160007EF23 /* EnglishFirstSession.swift in Sources */,
+				24EF00222F0113160007EF22 /* AutoSwitchDetector.swift in Sources */,
+				24EF00232F0113160007EF23 /* AutoSwitchSession.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -324,9 +324,9 @@
 				CF39BCAF28C49BDA00CB35AE /* SimeInputController.swift in Sources */,
 				24BB48232D858594009A438B /* KeyboardSemoi.swift in Sources */,
 				24EF00112F0113160007EF11 /* EnglishWordList.swift in Sources */,
-				24EF00122F0113160007EF12 /* EnglishFirstDetector.swift in Sources */,
-				24EF00132F0113160007EF13 /* EnglishFirstSession.swift in Sources */,
-				24EF00142F0113160007EF14 /* EnglishFirstIO.swift in Sources */,
+				24EF00122F0113160007EF12 /* AutoSwitchDetector.swift in Sources */,
+				24EF00132F0113160007EF13 /* AutoSwitchSession.swift in Sources */,
+				24EF00142F0113160007EF14 /* AutoSwitchIO.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
