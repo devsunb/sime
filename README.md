@@ -36,6 +36,21 @@ mv ~/Library/Developer/Xcode/DerivedData/Sime-*/Build/Products/Release/Sime.app 
 
 시스템 설정 → 키보드 → 입력 소스 편집에서 한국어 - 선비 추가
 
+#### ABC 없이 쓰기
+
+한영 자동 모드만 쓰면 ABC가 필요 없지만, macOS 설정 화면에서는 ABC를 지울 수 없음. 입력 소스 설정의 켜진 목록에서 ABC 항목을 지우고 로그아웃하면 빠짐(재부팅 뒤에도 유지).
+한영 자동 모드는 보안 입력 중 키를 그대로 넘기므로 비밀번호 칸에서도 영문이 들어감.
+
+```bash
+defaults read com.apple.HIToolbox AppleEnabledInputSources   # ABC 항목의 순서를 확인
+f=/tmp/HIToolbox.plist; defaults export com.apple.HIToolbox "$f" && cp "$f" "$f.bak"
+/usr/libexec/PlistBuddy -c 'Delete :AppleEnabledInputSources:<ABC 항목 번호>' "$f"
+defaults import com.apple.HIToolbox "$f"   # 그다음 로그아웃
+```
+
+되돌릴 때는 설정 화면에서 ABC를 다시 추가함.
+Sime에 영문 입력 모드(`ComponentInputModeDict`)를 두어 ABC를 대신하게 하는 방법은 macOS가 받아들이지 않았음.
+
 ### 권한
 
 **손쉬운 사용** 권한 필요 (앱 시작 시 권한 요청)
@@ -127,63 +142,45 @@ defaults write dev.sunb.inputmethod.sime keyboard -int 1
 defaults write dev.sunb.inputmethod.sime keyboard -int 2
 ```
 
-키는 앱에 영문 그대로 들어간다. 그래서 터미널 명령, Vim normal mode, Espanso 트리거가 입력 소스와 상관없이 동작한다.
-Space, Enter, Tab, 방향키, Home/End, Page Up/Down(Shift, Opt, Ctrl을 같이 눌러도)을 누르면 지난 공백 뒤에 친 단어를 판정하고, 한글이면 친 글자를 지우고 한글을 넣는다.
+영문으로 바로 치고, 단어가 끝날 때 두벌식 한글로 읽히는 단어만 한글로 바꿈. 한/영 전환 없이 쓰려고 만듦.
 
-규칙은 하나다. 앱이나 줄 위치, 앞 단어는 보지 않는다.
+- 한글로 바뀔 단어면 치는 동안 커서 아래에 미리보기를 띄움
+- Space, Enter, Tab, 방향키처럼 단어를 끝내는 키를 누르면 그 단어를 한글로 바꿈
+- 바꾸기 키(기본 F19)로 바로 앞 단어를 고침
+  - 영문으로 남은 단어: 한글 후보를 돈 뒤 친 그대로 (`ask` -> a나 -> ㅁ나 -> ask)
+  - 한글로 바뀐 단어: 친 그대로, 그다음 나머지 후보
+- zsh, nvim, Emacs evil 같은 프로그램이 명령 키라고 알려 주면 그 단어는 자동으로 바꾸지 않음
 
-> 낱자모 없이 한글로 읽히고 영어 목록에 없으면 한글, 나머지는 영문. 틀리면 Shift+Space.
-
-- 글자 외의 문자(숫자, `/`, `_` 등)가 섞인 단어는 영문이다. 앞뒤 괄호와 문장부호는 떼고 본다.
-- 표준 두벌식으로 조합했을 때 낱자모가 남으면 영문이다 (`ls` -> ㅣㄴ, `cd` -> ㅊㅇ, 한 글자는 모두 영문).
-  - ㅋㅋ, ㅎㅎ, ㅇㅇ, ㄹㅇ, ㅜㅜ, ㅜ.ㅜ, ㅜㅡㅜ 같은 자모 표현과, 한글 단어에 붙인 ㅋㅋ, ㅠㅠ(좋다ㅋㅋ)는 한글이다.
-  - 영어 뒤에 조사를 붙여 친 꼴은 조사만 바꾼다 (`githubdp` -> github에, `zfmf` -> z를).
-- 완성 음절만 나와도 영어 목록에 있으면 영문이다 (`the`, `check`, `git`).
-- 흔한 한국어나 자모 표현과 겹치는 단어는 바로 옆 단어로 정한다: 앞이나 뒤 단어가 한글이면 한글, 아니면 영문.
-  - 대상: `rm`(그), `to`(새), `so`(내), `go`(해), `god`(행), `dir`(약), `cmd`(층), `cls`(친), `did`(양), `cp`(체), `du`(여), `gh`(호), `sh`(노), `dd`(ㅇㅇ), `cc`(ㅊㅊ), `fd`(ㄹㅇ)
-  - 앞 단어가 한글이면 바로 바꾼다 (`dlrj go` -> 이거 해).
-  - 아니면 영문으로 두고, 다음 단어가 한글로 확정될 때 함께 바꾼다 (`rm vkdlf` -> 그 파일, `rm -rf`는 그대로). 미리보기는 회색 한글을 보인다.
-  - 옆에 한글이 없으면 영문이다. 그래서 ㅇㅇ, ㄹㅇ만 치고 Enter를 누르면 영문으로 남고, Shift+Space로 고른다.
-  - `englishWords`나 `hangulWords`에 넣은 단어는 그 설정을 따른다.
-- 키 코드와 글자가 다른 키 이벤트(Espanso가 넣는 글 등)를 받으면 치던 단어를 버린다. `;go` 같은 트리거는 `;`가 붙어 영문으로 남는다.
-- Shift를 늦게 떼서 Shift 자리(QWERTOP) 바로 다음 글자가 대문자가 된 것은 소문자로 본다 (`TKfkd` -> 싸랑). 세 글자 이상 모두 대문자면 그대로 영문이다.
-- Sime 두벌식의 순서 보정(모음 뒤 자음을 초성으로 넣기)은 판정에 쓰지 않고, 넣을 한글을 만들 때만 쓴다.
-
-고치기: Shift+Space를 누를 때마다 다음 차례로 바꾼다. 차례는 영문, 영어+조사, 자모 묶음을 붙인 한글, 전체 한글이다 (`ask` -> a나 -> ㅁ나 -> ask).
-- 확정한 바로 뒤에 누르면 방금 단어를 바꾼다.
-- 단어를 치는 중에 누르면 판정 다음 차례로 확정한다.
-- Shift로 친 글자 바로 뒤 0.35초 안의 Shift+Space는 그냥 Space로 본다.
-
-미리보기: 치는 동안 커서 아래에 확정하면 보일 한글을 띄운다. 회색이면 영문으로 남고, Shift+Space로 그 한글을 고를 수 있다.
+판정 규칙, 알림을 거는 법, 알려진 한계는 [docs/auto-switch.org](docs/auto-switch.org)에 정리함. `docs/auto-switch.html`을 브라우저로 열면 장면마다 키를 하나씩 눌러 볼 수 있음.
 
 ```bash
-# 미리보기 끄기 (기본값 1)
-defaults write dev.sunb.inputmethod.sime preview -int 0
-
-# 늘 영문으로 둘 단어, 늘 한글로 바꿀 키열
-defaults write dev.sunb.inputmethod.sime englishWords -array rm go
-defaults write dev.sunb.inputmethod.sime hangulWords -array did
+defaults write dev.sunb.inputmethod.sime flipKey -int 80          # 바꾸기 키 코드 (기본 F19, 음수면 끔)
+defaults write dev.sunb.inputmethod.sime shiftSpaceFlip -int 0    # Shift+Space 바꾸기 끄기 (기본 1)
+defaults write dev.sunb.inputmethod.sime preview -int 0           # 미리보기 끄기 (기본 1)
 ```
 
-배열 설정은 다른 창으로 옮기거나 입력기를 다시 고를 때 다시 읽는다.
+입력 메뉴에서 '한영 자동'과 '두벌식'을 고를 수 있음. 타자 연습 사이트처럼 조합하며 쳐야 하는 곳에서는 두벌식으로 바꿈.
 
-보안 입력(비밀번호 칸, 터미널의 Secure Keyboard Entry)이 켜져 있으면 키를 기록하지 않고 그대로 넘긴다.
+#### 사용자 단어
 
-알려진 한계:
-- 보안 입력을 켜지 않는 터미널의 비밀번호 프롬프트(sudo 등)에서는 비밀번호가 한글로 읽히면 Enter에서 바뀌고 미리보기에도 보인다.
-- 지우기는 Backspace 키 이벤트로 보내고, 그 뒤에 보낸 표시 키(F20)가 돌아오면 한글을 넣는다. 바꾸는 동안 친 키는 붙잡았다가 다시 보낸다. 표시 키가 제때 돌아오지 않으면 바꾸기를 멈추고 로그에 남긴다.
-- Cmd+Enter는 앱 메뉴가 먼저 가져가 입력기에 오지 않으므로, 그 직전 단어는 바뀌지 않는다.
-- 자동 완성이나 괄호 짝 넣기처럼 앱이 글을 더 넣으면 지울 글자 수가 어긋날 수 있다.
-- Vim normal mode에서 한글로 읽히는 키 뒤에 Space를 누르면 지우기가 커서 이동으로 들어갈 수 있다. Esc를 누르면 친 단어를 버린다.
-- `dubeolDouble`(연타 쌍자음) 설정의 시간 판정은 다시 조합할 때 반영되지 않는다.
+`~/.config/sime/english.txt`에 늘 영문으로 둘 단어를, `~/.config/sime/korean.txt`에 늘 한글로 바꿀 키열을 한 줄에 하나씩 씀. `#`으로 시작하는 줄과 빈 줄은 건너뜀. 파일을 고치면 다음 단어 경계에서 다시 읽음.
 
-영어 단어 목록(`Sime/AutoSwitch/EnglishWordList.swift`)은 `scripts/gen-english-words.py`로 만든다. 겹치는 단어를 어느 쪽에 둘지도 이 스크립트에 있다.
+```text
+# ~/.config/sime/english.txt
+corfu
+vertico
+```
+
+#### 영어 단어 목록
+
+기본 영어 목록(`Sime/AutoSwitch/EnglishWordList.swift`)은 `scripts/gen-english-words.py`로 만든 생성물이라 직접 고치지 않음.
 출처는 macOS `/usr/share/dict/words`(public domain), [NGSL](https://www.newgeneralservicelist.com/) 1.2(CC BY-SA 4.0),
-[HaneulKeyboard](https://github.com/Hyunjin-Cho/HaneulKeyboard)의 `english_supplement`(Apache-2.0)다.
-한국어 글은 한국어와 겹치는 영어 단어를 빼는 데만 쓰고 목록에 넣지 않는다.
+[HaneulKeyboard](https://github.com/Hyunjin-Cho/HaneulKeyboard)의 `english_supplement`(Apache-2.0).
+한국어 글은 한국어와 겹치는 영어 단어를 빼는 데만 쓰고 목록에 넣지 않음.
+자기 셸의 alias와 함수 이름은 공개 목록에 넣지 않고 사용자 단어 파일(`english.txt`)에 넣음. 생성기는 `--zsh`를 줄 때만 그 이름을 모음.
 
 ```bash
-python3 scripts/gen-english-words.py --haneul-dir <HaneulKeyboard>/Resources/IM --korean-corpus <한국어 글 폴더>
+python3 scripts/gen-english-words.py --haneul-dir <HaneulKeyboard>/Resources/IM --korean-corpus <한국어 글 폴더> [--command-dir <명령 폴더> ...]
 ```
 
 ### 손 뗄 때 입력 처리
@@ -249,6 +246,10 @@ tail -f ~/Library/Logs/Sime.log
 | ERROR | 예상치 못한 오류 | O |
 | INFO | 설정 변경, 앱 시작/종료 | O |
 | DEBUG | 키 입력, 조합 상태 등 상세 정보 | X (debug 활성화 시만) |
+
+한영 자동 모드는 자동으로 바꿀 때 `[Stats] auto`, 바꾸기 키로 바꿀 때 `[Stats] flip`, 바꿀 것이 없을 때 `[Stats] flip-none`을 INFO로 남긴다. 친 글은 남기지 않는다. 날짜별로 세려면 `rg -o "^\[[0-9-]+ .*\[Stats\] [a-z-]+" ~/Library/Logs/Sime.log | awk '{print substr($1,2), $NF}' | sort | uniq -c`를 쓴다.
+
+DEBUG는 친 글자를 그대로 남긴다(`[Automata] preedit`). 진단이 끝나면 끄고, 남기면 안 되는 것을 쳤으면 로그에서 지운다.
 
 #### 로그 형식
 

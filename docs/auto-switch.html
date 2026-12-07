@@ -1,0 +1,1212 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sime 한영 자동 모드: 키를 하나씩 눌러 보기</title>
+<style>
+:root { color-scheme: light dark; }
+body { font-family: system-ui, -apple-system, sans-serif; line-height: 1.6; max-width: 74em; margin: 2em auto; padding: 0 1em; }
+h1 { font-size: 1.45em; margin-bottom: .2em; }
+h2 { font-size: 1.15em; margin-top: 2.2em; }
+.muted { opacity: .65; }
+.layout { display: grid; grid-template-columns: 19em 1fr; gap: 1.5em; align-items: start; }
+main { position: sticky; top: 1em; }
+@media (max-width: 52em) { .layout { grid-template-columns: 1fr; } }
+nav button { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: none;
+  border: 1px solid transparent; border-radius: .4em; padding: .3em .6em; cursor: pointer; }
+nav button:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+nav button[aria-current="true"] { border-color: currentColor; }
+nav code, .keys, .doc, .cycle code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.title { font-size: 1.15em; font-weight: 600; }
+.keys { display: flex; flex-wrap: wrap; gap: .3em; margin: .8em 0; }
+.key { font: inherit; color: inherit; background: none; min-width: 2.1em; padding: .15em .5em; cursor: pointer;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: .3em; }
+.key.done { background: color-mix(in srgb, currentColor 10%, transparent); }
+.key.now { border: 2px solid currentColor; }
+.screen { border: 1px solid currentColor; border-radius: .5em; padding: .8em 1em; }
+.label { font-size: .85em; opacity: .65; }
+.doc { font-size: 1.35em; white-space: pre-wrap; min-height: 1.6em; }
+.caret { display: inline-block; width: 2px; height: 1.15em; background: currentColor; vertical-align: text-bottom;
+  animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.preview { display: inline-block; padding: .05em .6em; border: 1px solid currentColor; border-radius: .3em; font-size: 1.15em; }
+.what { margin-top: .9em; }
+.controls { display: flex; gap: .4em; margin-top: .9em; align-items: center; }
+.controls button { font: inherit; color: inherit; background: none; border: 1px solid currentColor; border-radius: .3em;
+  padding: .1em .8em; cursor: pointer; }
+.cycle { list-style: none; padding: 0; display: grid; gap: .5em; }
+.cycle li { display: flex; flex-wrap: wrap; gap: .4em; align-items: center; }
+.cycle .step { border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: .3em; padding: 0 .5em; }
+</style>
+</head>
+<body>
+<h1>Sime 한영 자동 모드: 키를 하나씩 눌러 보기</h1>
+<p class="muted" id="source"></p>
+<p>왼쪽에서 장면을 고르고, 키 칸을 누르거나 방향키(←, →)로 한 키씩 움직인다.
+앱 화면 칸은 그 키까지 친 뒤 앱에 보이는 글이고, 미리보기 칸은 Sime가 커서 아래 띄우는 글이다.
+미리보기는 단어가 끝날 때 한글로 바뀔 때만 뜨고, 뜨지 않으면 영문으로 남는다.</p>
+<p class="muted">키 표기: ␣ Space, ⏎ Enter, ⌫ Backspace, ⇄ 바꾸기 키(F19)</p>
+
+<div class="layout">
+  <nav id="scenes" aria-label="장면"></nav>
+  <main>
+    <div class="title" id="title"></div>
+    <div id="note"></div>
+    <div class="keys" id="keys" role="group" aria-label="친 키"></div>
+    <div class="screen">
+      <div class="label">앱 화면</div>
+      <div class="doc" id="doc"></div>
+      <div class="label" style="margin-top:.6em">미리보기</div>
+      <div id="preview"></div>
+    </div>
+    <div class="what" id="what" aria-live="polite"></div>
+    <div class="controls">
+      <button id="first">처음</button><button id="prev">이전</button><button id="next">다음</button><button id="last">끝</button>
+      <span class="muted" id="count"></span>
+    </div>
+  </main>
+</div>
+
+<h2>바꾸기 키를 누를 때마다 바뀌는 차례</h2>
+<p>한 번 누르면 가장 그럴듯한 한글이다. 한글로 바뀐 단어는 두 번이면 친 그대로, 영문으로 남은 단어는 한글 후보를 모두 돈 뒤 친 그대로로 돌아온다.
+단어를 치는 중이든 Space로 확정한 바로 뒤든 같다.</p>
+<ul class="cycle" id="orders"></ul>
+
+<script id="traces" type="application/json">
+{
+ "orders": [
+  {
+   "keys": "rhks",
+   "order": [
+    "관",
+    "rhks"
+   ]
+  },
+  {
+   "keys": "ask",
+   "order": [
+    "a나",
+    "ㅁ나",
+    "ask"
+   ]
+  },
+  {
+   "keys": "gks/dud",
+   "order": [
+    "한/영",
+    "gks/영",
+    "gks/dud"
+   ]
+  },
+  {
+   "keys": "HTTPdycjd",
+   "order": [
+    "HTTP요청",
+    "쏘쎼요청",
+    "HTTPdycjd"
+   ]
+  },
+  {
+   "keys": "Simedlqfurrl",
+   "order": [
+    "Sime입력기",
+    "냐드입력기",
+    "Simedlqfurrl"
+   ]
+  },
+  {
+   "keys": "H100rkqt",
+   "order": [
+    "H100값",
+    "ㅗ100값",
+    "H100rkqt"
+   ]
+  }
+ ],
+ "revision": "4696d3b",
+ "scenes": [
+  {
+   "id": "auto",
+   "keys": [
+    "d",
+    "k",
+    "s",
+    "s",
+    "u",
+    "d",
+    "␣"
+   ],
+   "steps": [
+    {
+     "action": "pass",
+     "doc": "d",
+     "key": "d"
+    },
+    {
+     "action": "pass",
+     "doc": "dk",
+     "key": "k",
+     "preview": "아"
+    },
+    {
+     "action": "pass",
+     "doc": "dks",
+     "key": "s",
+     "preview": "안"
+    },
+    {
+     "action": "pass",
+     "doc": "dkss",
+     "key": "s"
+    },
+    {
+     "action": "pass",
+     "doc": "dkssu",
+     "key": "u",
+     "preview": "안녀"
+    },
+    {
+     "action": "pass",
+     "doc": "dkssud",
+     "key": "d",
+     "preview": "안녕"
+    },
+    {
+     "action": "rewrite:6:안녕 ",
+     "doc": "안녕 ",
+     "key": "␣"
+    }
+   ]
+  },
+  {
+   "id": "english",
+   "keys": [
+    "h",
+    "e",
+    "l",
+    "l",
+    "o",
+    "␣"
+   ],
+   "steps": [
+    {
+     "action": "pass",
+     "doc": "h",
+     "key": "h"
+    },
+    {
+     "action": "pass",
+     "doc": "he",
+     "key": "e"
+    },
+    {
+     "action": "pass",
+     "doc": "hel",
+     "key": "l"
+    },
+    {
+     "action": "pass",
+     "doc": "hell",
+     "key": "l"
+    },
+    {
+     "action": "pass",
+     "doc": "hello",
+     "key": "o"
+    },
+    {
+     "action": "pass",
+     "doc": "hello ",
+     "key": "␣"
+    }
+   ]
+  },
+  {
+   "id": "particle",
+   "keys": [
+    "E",
+    "m",
+    "a",
+    "c",
+    "s",
+    "d",
+    "p",
+    "a",
+    "k",
+    "s",
+    "␣"
+   ],
+   "steps": [
+    {
+     "action": "pass",
+     "doc": "E",
+     "key": "E"
+    },
+    {
+     "action": "pass",
+     "doc": "Em",
+     "key": "m",
+     "preview": "뜨"
+    },
+    {
+     "action": "pass",
+     "doc": "Ema",
+     "key": "a",
+     "preview": "뜸"
+    },
+    {
+     "action": "pass",
+     "doc": "Emac",
+     "key": "c"
+    },
+    {
+     "action": "pass",
+     "doc": "Emacs",
+     "key": "s"
+    },
+    {
+     "action": "pass",
+     "doc": "Emacsd",
+     "key": "d"
+    },
+    {
+     "action": "pass",
+     "doc": "Emacsdp",
+     "key": "p",
+     "preview": "Emacs에"
+    },
+    {
+     "action": "pass",
+     "doc": "Emacsdpa",
+     "key": "a"
+    },
+    {
+     "action": "pass",
+     "doc": "Emacsdpak",
+     "key": "k"
+    },
+    {
+     "action": "pass",
+     "doc": "Emacsdpaks",
+     "key": "s",
+     "preview": "Emacs에만"
+    },
+    {
+     "action": "rewrite:5:에만 ",
+     "doc": "Emacs에만 ",
+     "key": "␣"
+    }
+   ]
+  },
+  {
+   "id": "ambiguous",
+   "keys": [
+    "r",
+    "k",
+    "␣",
+    "⇄"
+   ],
+   "steps": [
+    {
+     "action": "pass",
+     "doc": "r",
+     "key": "r"
+    },
+    {
+     "action": "pass",
+     "doc": "rk",
+     "key": "k",
+     "preview": "가"
+    },
+    {
+     "action": "rewrite:2:가 ",
+     "doc": "가 ",
+     "key": "␣"
+    },
+    {
+     "action": "rewrite:2:rk ",
+     "doc": "rk ",
+     "key": "⇄"
+    }
+   ]
+  },
+  {
+   "id": "flipTyping",
+   "keys": [
+    "r",
+    "h",
+    "k",
+    "s",
+    "⇄",
+    "⇄",
+    "␣"
+   ],
+   "steps": [
+    {
+     "action": "pass",
+     "doc": "r",
+     "key": "r"
+    },
+    {
+     "action": "pass",
+     "doc": "rh",
+     "key": "h",
+     "preview": "고"
+    },
+    {
+     "action": "pass",
+     "doc": "rhk",
+     "key": "k",
+     "preview": "과"
+    },
+    {
+     "action": "pass",
+     "doc": "rhks",
+     "key": "s",
+     "preview": "관"
+    },
+    {
+     "action": "rewrite:4:관",
+     "doc": "관",
+     "key": "⇄"
+    },
+    {
+     "action": "rewrite:1:rhks",
+     "doc": "rhks",
+     "key": "⇄"
+    },
+    {
+     "action": "pass",
+     "doc": "rhks ",
+     "key": "␣"
+    }
+   ]
+  },
+  {
+   "id": "enter",
+   "keys": [
+    "d",
+    "k",
+    "s",
+    "s",
+    "u",
+    "d",
+    "⏎"
+   ],
+   "steps": [
+    {
+     "action": "pass",
+     "doc": "d",
+     "key": "d"
+    },
+    {
+     "action": "pass",
+     "doc": "dk",
+     "key": "k",
+     "preview": "아"
+    },
+    {
+     "action": "pass",
+     "doc": "dks",
+     "key": "s",
+     "preview": "안"
+    },
+    {
+     "action": "pass",
+     "doc": "dkss",
+     "key": "s"
+    },
+    {
+     "action": "pass",
+     "doc": "dkssu",
+     "key": "u",
+     "preview": "안녀"
+    },
+    {
+     "action": "pass",
+     "doc": "dkssud",
+     "key": "d",
+     "preview": "안녕"
+    },
+    {
+     "action": "rewrite:6:안녕:enter",
+     "doc": "안녕\n",
+     "key": "⏎"
+    }
+   ]
+  },
+  {
+   "id": "number",
+   "keys": [
+    "3",
+    "r",
+    "o",
+    "␣"
+   ],
+   "steps": [
+    {
+     "action": "pass",
+     "doc": "3",
+     "key": "3"
+    },
+    {
+     "action": "pass",
+     "doc": "3r",
+     "key": "r"
+    },
+    {
+     "action": "pass",
+     "doc": "3ro",
+     "key": "o",
+     "preview": "3개"
+    },
+    {
+     "action": "rewrite:2:개 ",
+     "doc": "3개 ",
+     "key": "␣"
+    }
+   ]
+  },
+  {
+   "id": "symbol",
+   "keys": [
+    "+",
+    "e",
+    "n",
+    "q",
+    "j",
+    "f",
+    "t",
+    "l",
+    "r",
+    "␣"
+   ],
+   "steps": [
+    {
+     "action": "pass",
+     "doc": "+",
+     "key": "+"
+    },
+    {
+     "action": "pass",
+     "doc": "+e",
+     "key": "e"
+    },
+    {
+     "action": "pass",
+     "doc": "+en",
+     "key": "n",
+     "preview": "+두"
+    },
+    {
+     "action": "pass",
+     "doc": "+enq",
+     "key": "q",
+     "preview": "+둡"
+    },
+    {
+     "action": "pass",
+     "doc": "+enqj",
+     "key": "j",
+     "preview": "+두버"
+    },
+    {
+     "action": "pass",
+     "doc": "+enqjf",
+     "key": "f",
+     "preview": "+두벌"
+    },
+    {
+     "action": "pass",
+     "doc": "+enqjft",
+     "key": "t",
+     "preview": "+두벐"
+    },
+    {
+     "action": "pass",
+     "doc": "+enqjftl",
+     "key": "l",
+     "preview": "+두벌시"
+    },
+    {
+     "action": "pass",
+     "doc": "+enqjftlr",
+     "key": "r",
+     "preview": "+두벌식"
+    },
+    {
+     "action": "rewrite:8:두벌식 ",
+     "doc": "+두벌식 ",
+     "key": "␣"
+    }
+   ]
+  },
+  {
+   "id": "identifier",
+   "keys": [
+    "F",
+    "1",
+    "9",
+    "r",
+    "k",
+    "␣"
+   ],
+   "steps": [
+    {
+     "action": "pass",
+     "doc": "F",
+     "key": "F"
+    },
+    {
+     "action": "pass",
+     "doc": "F1",
+     "key": "1"
+    },
+    {
+     "action": "pass",
+     "doc": "F19",
+     "key": "9"
+    },
+    {
+     "action": "pass",
+     "doc": "F19r",
+     "key": "r"
+    },
+    {
+     "action": "pass",
+     "doc": "F19rk",
+     "key": "k",
+     "preview": "F19가"
+    },
+    {
+     "action": "rewrite:2:가 ",
+     "doc": "F19가 ",
+     "key": "␣"
+    }
+   ]
+  },
+  {
+   "id": "path",
+   "keys": [
+    "g",
+    "k",
+    "s",
+    "/",
+    "d",
+    "u",
+    "d",
+    "␣",
+    "⇄"
+   ],
+   "steps": [
+    {
+     "action": "pass",
+     "doc": "g",
+     "key": "g"
+    },
+    {
+     "action": "pass",
+     "doc": "gk",
+     "key": "k",
+     "preview": "하"
+    },
+    {
+     "action": "pass",
+     "doc": "gks",
+     "key": "s",
+     "preview": "한"
+    },
+    {
+     "action": "pass",
+     "doc": "gks/",
+     "key": "/"
+    },
+    {
+     "action": "pass",
+     "doc": "gks/d",
+     "key": "d"
+    },
+    {
+     "action": "pass",
+     "doc": "gks/du",
+     "key": "u"
+    },
+    {
+     "action": "pass",
+     "doc": "gks/dud",
+     "key": "d"
+    },
+    {
+     "action": "pass",
+     "doc": "gks/dud ",
+     "key": "␣"
+    },
+    {
+     "action": "rewrite:8:한/영 ",
+     "doc": "한/영 ",
+     "key": "⇄"
+    }
+   ]
+  },
+  {
+   "id": "punct",
+   "keys": [
+    "(",
+    "a",
+    "n",
+    "j",
+    "d",
+    "i",
+    "?",
+    ")",
+    "␣"
+   ],
+   "steps": [
+    {
+     "action": "pass",
+     "doc": "(",
+     "key": "("
+    },
+    {
+     "action": "pass",
+     "doc": "(a",
+     "key": "a"
+    },
+    {
+     "action": "pass",
+     "doc": "(an",
+     "key": "n"
+    },
+    {
+     "action": "pass",
+     "doc": "(anj",
+     "key": "j",
+     "preview": "(뭐"
+    },
+    {
+     "action": "pass",
+     "doc": "(anjd",
+     "key": "d",
+     "preview": "(뭥"
+    },
+    {
+     "action": "pass",
+     "doc": "(anjdi",
+     "key": "i",
+     "preview": "(뭐야"
+    },
+    {
+     "action": "pass",
+     "doc": "(anjdi?",
+     "key": "?",
+     "preview": "(뭐야?"
+    },
+    {
+     "action": "pass",
+     "doc": "(anjdi?)",
+     "key": ")",
+     "preview": "(뭐야?)"
+    },
+    {
+     "action": "rewrite:7:뭐야?) ",
+     "doc": "(뭐야?) ",
+     "key": "␣"
+    }
+   ]
+  },
+  {
+   "id": "jamo",
+   "keys": [
+    "z",
+    "z",
+    "z",
+    "␣"
+   ],
+   "steps": [
+    {
+     "action": "pass",
+     "doc": "z",
+     "key": "z"
+    },
+    {
+     "action": "pass",
+     "doc": "zz",
+     "key": "z",
+     "preview": "ㅋㅋ"
+    },
+    {
+     "action": "pass",
+     "doc": "zzz",
+     "key": "z",
+     "preview": "ㅋㅋㅋ"
+    },
+    {
+     "action": "rewrite:3:ㅋㅋㅋ ",
+     "doc": "ㅋㅋㅋ ",
+     "key": "␣"
+    }
+   ]
+  },
+  {
+   "id": "glued",
+   "keys": [
+    "H",
+    "T",
+    "T",
+    "P",
+    "d",
+    "y",
+    "c",
+    "j",
+    "d",
+    "␣",
+    "⇄"
+   ],
+   "steps": [
+    {
+     "action": "pass",
+     "doc": "H",
+     "key": "H"
+    },
+    {
+     "action": "pass",
+     "doc": "HT",
+     "key": "T"
+    },
+    {
+     "action": "pass",
+     "doc": "HTT",
+     "key": "T"
+    },
+    {
+     "action": "pass",
+     "doc": "HTTP",
+     "key": "P"
+    },
+    {
+     "action": "pass",
+     "doc": "HTTPd",
+     "key": "d"
+    },
+    {
+     "action": "pass",
+     "doc": "HTTPdy",
+     "key": "y",
+     "preview": "HTTP요"
+    },
+    {
+     "action": "pass",
+     "doc": "HTTPdyc",
+     "key": "c"
+    },
+    {
+     "action": "pass",
+     "doc": "HTTPdycj",
+     "key": "j"
+    },
+    {
+     "action": "pass",
+     "doc": "HTTPdycjd",
+     "key": "d"
+    },
+    {
+     "action": "pass",
+     "doc": "HTTPdycjd ",
+     "key": "␣"
+    },
+    {
+     "action": "rewrite:6:요청 ",
+     "doc": "HTTP요청 ",
+     "key": "⇄"
+    }
+   ]
+  },
+  {
+   "id": "split",
+   "keys": [
+    "S",
+    "i",
+    "m",
+    "e",
+    "⇄",
+    "⇄",
+    "d",
+    "l",
+    "q",
+    "f",
+    "u",
+    "r",
+    "r",
+    "l",
+    "␣"
+   ],
+   "steps": [
+    {
+     "action": "pass",
+     "doc": "S",
+     "key": "S"
+    },
+    {
+     "action": "pass",
+     "doc": "Si",
+     "key": "i"
+    },
+    {
+     "action": "pass",
+     "doc": "Sim",
+     "key": "m"
+    },
+    {
+     "action": "pass",
+     "doc": "Sime",
+     "key": "e"
+    },
+    {
+     "action": "rewrite:4:냐드",
+     "doc": "냐드",
+     "key": "⇄"
+    },
+    {
+     "action": "rewrite:2:Sime",
+     "doc": "Sime",
+     "key": "⇄"
+    },
+    {
+     "action": "pass",
+     "doc": "Simed",
+     "key": "d"
+    },
+    {
+     "action": "pass",
+     "doc": "Simedl",
+     "key": "l",
+     "preview": "이"
+    },
+    {
+     "action": "pass",
+     "doc": "Simedlq",
+     "key": "q",
+     "preview": "입"
+    },
+    {
+     "action": "pass",
+     "doc": "Simedlqf",
+     "key": "f"
+    },
+    {
+     "action": "pass",
+     "doc": "Simedlqfu",
+     "key": "u",
+     "preview": "입려"
+    },
+    {
+     "action": "pass",
+     "doc": "Simedlqfur",
+     "key": "r",
+     "preview": "입력"
+    },
+    {
+     "action": "pass",
+     "doc": "Simedlqfurr",
+     "key": "r"
+    },
+    {
+     "action": "pass",
+     "doc": "Simedlqfurrl",
+     "key": "l",
+     "preview": "입력기"
+    },
+    {
+     "action": "rewrite:8:입력기 ",
+     "doc": "Sime입력기 ",
+     "key": "␣"
+    }
+   ]
+  },
+  {
+   "id": "backspace",
+   "keys": [
+    "d",
+    "k",
+    "s",
+    "s",
+    "u",
+    "f",
+    "⌫",
+    "d",
+    "␣"
+   ],
+   "steps": [
+    {
+     "action": "pass",
+     "doc": "d",
+     "key": "d"
+    },
+    {
+     "action": "pass",
+     "doc": "dk",
+     "key": "k",
+     "preview": "아"
+    },
+    {
+     "action": "pass",
+     "doc": "dks",
+     "key": "s",
+     "preview": "안"
+    },
+    {
+     "action": "pass",
+     "doc": "dkss",
+     "key": "s"
+    },
+    {
+     "action": "pass",
+     "doc": "dkssu",
+     "key": "u",
+     "preview": "안녀"
+    },
+    {
+     "action": "pass",
+     "doc": "dkssuf",
+     "key": "f",
+     "preview": "안녈"
+    },
+    {
+     "action": "pass",
+     "doc": "dkssu",
+     "key": "⌫",
+     "preview": "안녀"
+    },
+    {
+     "action": "pass",
+     "doc": "dkssud",
+     "key": "d",
+     "preview": "안녕"
+    },
+    {
+     "action": "rewrite:6:안녕 ",
+     "doc": "안녕 ",
+     "key": "␣"
+    }
+   ]
+  },
+  {
+   "id": "overlap",
+   "keys": [
+    "d",
+    "l",
+    "␣",
+    "q",
+    "k",
+    "d",
+    "t",
+    "l",
+    "r",
+    "␣",
+    "r",
+    "m",
+    "␣",
+    "⇄"
+   ],
+   "steps": [
+    {
+     "action": "pass",
+     "doc": "d",
+     "key": "d"
+    },
+    {
+     "action": "pass",
+     "doc": "dl",
+     "key": "l",
+     "preview": "이"
+    },
+    {
+     "action": "rewrite:2:이 ",
+     "doc": "이 ",
+     "key": "␣"
+    },
+    {
+     "action": "pass",
+     "doc": "이 q",
+     "key": "q"
+    },
+    {
+     "action": "pass",
+     "doc": "이 qk",
+     "key": "k",
+     "preview": "바"
+    },
+    {
+     "action": "pass",
+     "doc": "이 qkd",
+     "key": "d",
+     "preview": "방"
+    },
+    {
+     "action": "pass",
+     "doc": "이 qkdt",
+     "key": "t"
+    },
+    {
+     "action": "pass",
+     "doc": "이 qkdtl",
+     "key": "l",
+     "preview": "방시"
+    },
+    {
+     "action": "pass",
+     "doc": "이 qkdtlr",
+     "key": "r",
+     "preview": "방식"
+    },
+    {
+     "action": "rewrite:6:방식 ",
+     "doc": "이 방식 ",
+     "key": "␣"
+    },
+    {
+     "action": "pass",
+     "doc": "이 방식 r",
+     "key": "r"
+    },
+    {
+     "action": "pass",
+     "doc": "이 방식 rm",
+     "key": "m",
+     "preview": "그"
+    },
+    {
+     "action": "rewrite:2:그 ",
+     "doc": "이 방식 그 ",
+     "key": "␣"
+    },
+    {
+     "action": "rewrite:2:rm ",
+     "doc": "이 방식 rm ",
+     "key": "⇄"
+    }
+   ]
+  }
+ ]
+}
+</script>
+<script>
+const data = JSON.parse(document.getElementById('traces').textContent);
+const info = {
+  auto: ['한글로 읽히는 단어는 Space에서 바뀐다', '치는 동안 앱에는 영문이 들어가고, 미리보기가 바뀔 글을 보인다.'],
+  english: ['한글로 읽히지 않는 단어는 그대로 둔다', 'hello는 두벌식으로 조합하면 낱자모가 남아 영문이다.'],
+  particle: ['영어 낱말 뒤에 붙인 조사는 조사만 바꾼다', '조사는 세 개까지 이어 붙여도 나눈다.'],
+  ambiguous: ['한글로도 읽히는 짧은 키는 확정한 뒤 바꾸기 키로 되돌린다', 'rk는 가로 바뀐다. 영문이 맞으면 바로 바꾸기 키를 누른다.'],
+  flipTyping: ['치는 중에 누른 바꾸기 키는 공백을 넣지 않는다', 'rhks는 한글로 바뀌는 단어라 한 번이면 한글, 두 번이면 친 그대로다. 고른 것은 Space에서 그대로 확정된다.'],
+  enter: ['Enter도 단어가 끝나는 키다', '고쳐 쓴 뒤에 Enter를 보낸다. Tab과 방향키도 같다.'],
+  number: ['숫자 뒤에 붙여 친 글자는 뒤만 판정한다', '단위와 조사(3개, 2024년, 1을)가 여기에 든다.'],
+  symbol: ['+, @, # 같은 기호 뒤도 뒤만 판정한다', '경로와 옵션(~/, ./, -)과 $ 뒤는 영문으로 둔다.'],
+  identifier: ['글자와 숫자로 된 이름 뒤에는 조사만 바꾼다', 'md5sum, k8s처럼 조사가 아니면 그대로 둔다.'],
+  path: ['글자 사이에 기호가 낀 꼴은 영문으로 두고, 바꾸기 키로 덩이마다 바꾼다', '경로와 URL을 자동으로 바꾸지 않으려는 것이다.'],
+  punct: ['앞뒤 괄호와 문장부호는 떼고 본다', '본문만 판정하고 괄호와 물음표는 그대로 둔다.'],
+  jamo: ['자모 표현은 한글이다', 'ㅋㅋ, ㅎㅎ, ㅠㅠ, ㅇㅇ 같은 표현을 따로 안다.'],
+  glued: ['띄우지 않고 붙여 친 영어 낱말과 한글 낱말은 바꾸기 키로 바꾼다', '자동으로는 영문으로 두고, 바꾸기 키 한 번에 HTTP요청이 된다.'],
+  split: ['치는 중에 단어를 끊으려면 친 그대로가 나올 때까지 바꾸기 키를 누르고 이어 친다', '바꾸기 키 뒤에 친 글자는 새 단어다.'],
+  backspace: ['Backspace로 고친 키도 따라간다', 'Sime는 친 키에서도 하나를 지우고 다시 판정한다.'],
+  overlap: ['명령과 겹치는 짧은 단어(dl, rm)도 바로 바꾼다', '명령으로 쓴 rm은 바꾸기 키로 되돌린다. zsh, nvim, Emacs는 명령 키를 알려 바꾸지 않게 한다.'],
+};
+const keyName = k => ({'␣': 'Space', '⏎': 'Enter', '⌫': 'Backspace', '⇄': '바꾸기 키(F19)'})[k] || k;
+const show = t => t.replace(/ /g, '␣').replace(/\n/g, '⏎');
+let scene = 0, step = 0;
+
+function describe(s) {
+  if (!s) return '아직 아무 키도 치지 않았다.';
+  const name = keyName(s.key);
+  if (s.action === 'pass') {
+    if (s.key === '␣') return 'Space를 그대로 넘겼다. 단어는 친 그대로 남는다.';
+    if (s.key === '⌫') return 'Backspace를 그대로 넘겼다. Sime도 친 키에서 마지막 하나를 지운다.';
+    if (s.key === '⏎') return 'Enter를 그대로 넘겼다.';
+    return '글자 ' + name + ' 키를 앱에 그대로 넘겼다.';
+  }
+  if (s.action === 'consume') return name + ': 키를 먹었다. 바꿀 것이 없다.';
+  const m = s.action.match(/^rewrite:(\d+):([\s\S]*?)(:enter)?$/);
+  if (m) return name + ': 앞 ' + m[1] + '글자를 지우고 "' + show(m[2]) + '" 글을 넣었다.' + (m[3] ? ' 그 뒤에 Enter를 보냈다.' : '');
+  const i = s.action.match(/^insert:([\s\S]*)$/);
+  if (i) return name + ': "' + show(i[1]) + '" 글을 넣었다.';
+  return s.action;
+}
+
+function render() {
+  const sc = data.scenes[scene];
+  const [title, note] = info[sc.id] || [sc.id, ''];
+  document.querySelectorAll('nav button').forEach((b, i) => b.setAttribute('aria-current', i === scene));
+  document.getElementById('title').textContent = title;
+  document.getElementById('note').textContent = note;
+  const keys = document.getElementById('keys');
+  keys.replaceChildren(...sc.keys.map((k, i) => {
+    const b = document.createElement('button');
+    b.className = 'key' + (i < step ? ' done' : '') + (i === step - 1 ? ' now' : '');
+    b.textContent = k;
+    b.title = keyName(k);
+    b.onclick = () => { step = i + 1; render(); };
+    return b;
+  }));
+  const s = step ? sc.steps[step - 1] : null;
+  const doc = document.getElementById('doc');
+  doc.textContent = (s ? s.doc : '').replace(/\n/g, '⏎\n');
+  const caret = document.createElement('span');
+  caret.className = 'caret';
+  doc.append(caret);
+  const pv = document.getElementById('preview');
+  if (s && s.preview) {
+    const box = document.createElement('span');
+    box.className = 'preview';
+    box.textContent = s.preview;
+    const tip = document.createElement('span');
+    tip.className = 'muted';
+    tip.textContent = '  단어가 끝나면 이 글로 바뀐다';
+    pv.replaceChildren(box, tip);
+  } else {
+    pv.replaceChildren(Object.assign(document.createElement('span'), {className: 'muted', textContent: '없음'}));
+  }
+  document.getElementById('what').textContent = describe(s);
+  document.getElementById('count').textContent = step + ' / ' + sc.keys.length;
+}
+
+const nav = document.getElementById('scenes');
+data.scenes.forEach((sc, i) => {
+  const b = document.createElement('button');
+  const code = document.createElement('code');
+  code.textContent = sc.keys.join('');
+  const t = document.createElement('div');
+  t.textContent = (info[sc.id] || [sc.id])[0];
+  b.append(code, t);
+  b.onclick = () => { scene = i; step = 0; render(); };
+  nav.append(b);
+});
+const go = n => { step = Math.max(0, Math.min(data.scenes[scene].keys.length, n)); render(); };
+document.getElementById('first').onclick = () => go(0);
+document.getElementById('prev').onclick = () => go(step - 1);
+document.getElementById('next').onclick = () => go(step + 1);
+document.getElementById('last').onclick = () => go(Infinity);
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+});
+
+document.getElementById('orders').replaceChildren(...data.orders.map(o => {
+  const li = document.createElement('li');
+  const code = document.createElement('code');
+  code.textContent = o.keys;
+  li.append(code, ': ');
+  o.order.forEach((text, i) => {
+    const span = document.createElement('span');
+    span.className = 'step';
+    span.textContent = (i + 1) + '번: ' + text;
+    li.append(span);
+  });
+  return li;
+}));
+document.getElementById('source').textContent =
+  '장면 데이터는 실제 세션(AutoSwitchSession)으로 키를 쳐서 뽑았다. 엔진 커밋 ' + data.revision +
+  ', 사용자 단어 파일 없이 기본 목록만 쓴다.';
+render();
+</script>
+</body>
+</html>
