@@ -144,6 +144,16 @@ final class AutoSwitchSession {
         if !token.isEmpty { holdsEnglish = true }
     }
 
+    /// 입력 칸의 첫 단어를 명령으로 받는 앱(Raycast)인지. 컨트롤러가 앱이 켜질 때 정한다.
+    var holdsFirstWord = false
+
+    /// 커서 위치(UTF-16)로 지금 단어가 입력 칸 맨 앞인지 보고, 그러면 holdEnglish처럼 영문으로 둔다.
+    /// 방금 친 글자는 아직 앱 글에 들어가지 않았을 수 있어, 단어 길이 이하면 맨 앞으로 본다.
+    func holdIfFirstWord(cursor location: Int) {
+        guard holdsFirstWord, !token.isEmpty, location <= token.utf16.count else { return }
+        holdsEnglish = true
+    }
+
     func reset() {
         token = ""
         last = nil
