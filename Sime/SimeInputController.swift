@@ -469,7 +469,9 @@ open class SimeInputController: IMKInputController {
         UserWordFiles.shared.refresh(force: true)
         autoSwitch.detector.lists = AutoSwitchLists.current()
         autoSwitch.reset()
-        Log.shared.debug("[AutoSwitch] activate client=\(client?.bundleIdentifier() ?? "nil")")
+        let bundle = client?.bundleIdentifier()
+        autoSwitch.holdsFirstWord = bundle.map(OptHandler.shared.firstWordEnglishApps.contains) ?? false
+        Log.shared.debug("[AutoSwitch] activate client=\(bundle ?? "nil") firstWord=\(autoSwitch.holdsFirstWord)")
     }
 
     private func resetAutoSwitch() {
@@ -493,6 +495,7 @@ open class SimeInputController: IMKInputController {
         if key.isBoundary {
             if UserWordFiles.shared.refresh() { autoSwitch.detector.lists = AutoSwitchLists.current() }
             autoSwitch.documentTail = documentTail(sender)
+            holdFirstWord(sender)
         }
         let action = autoSwitch.handle(key)
         if case .rewrite = action { Log.shared.info(key == .flip ? "[Stats] flip" : "[Stats] auto") }
@@ -504,8 +507,17 @@ open class SimeInputController: IMKInputController {
             Log.shared.debug("[AutoSwitch] repeat key=\(event.keyCode) token=\(autoSwitch.token.count)")
         }
         let consumed = perform(action, sender)
+        if case .character = key { holdFirstWord(sender) }
         updatePreview(sender)
         return consumed
+    }
+
+    /// 첫 단어를 명령으로 받는 앱에서, 입력 칸 맨 앞의 단어를 영문으로 둔다. 앱이 커서 위치를 알려 줘야 한다.
+    private func holdFirstWord(_ sender: Any?) {
+        guard autoSwitch.holdsFirstWord, let client = sender as? IMKTextInput else { return }
+        let selection = client.selectedRange()
+        guard selection.location != NSNotFound else { return }
+        autoSwitch.holdIfFirstWord(cursor: selection.location)
     }
 
     private func sessionKey(for event: NSEvent) -> SessionKey {

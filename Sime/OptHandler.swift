@@ -26,6 +26,7 @@ final class OptHandler: NSObject {
         static let preview = "preview"
         static let flipKey = "flipKey"
         static let shiftSpaceFlip = "shiftSpaceFlip"
+        static let firstWordEnglishApps = "firstWordEnglishApps"
     }
 
     // MARK: - Properties
@@ -103,6 +104,12 @@ final class OptHandler: NSObject {
     /// Shift+Space를 바꾸기로 쓸지. 바꾸면 다음 키부터 반영된다.
     var shiftSpaceFlipEnabled: Bool {
         defaults.integer(forKey: Keys.shiftSpaceFlip) != 0
+    }
+
+    /// 입력 칸의 첫 단어를 명령으로 받는 앱의 bundle ID(Raycast 등). 그 앱에서는 맨 앞 단어를 Space에서 영문으로
+    /// 두고 바꾸기 키로만 바꾼다. 앱이 다시 켜질 때 반영된다.
+    var firstWordEnglishApps: [String] {
+        defaults.stringArray(forKey: Keys.firstWordEnglishApps) ?? []
     }
 
     // MARK: - KVO

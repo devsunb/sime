@@ -522,6 +522,29 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(session.handle(.flip), .rewrite(delete: 3, insert: "한", then: nil))
     }
 
+    func testFirstWordStaysEnglishInCommandApps() {
+        // Raycast처럼 첫 단어를 명령으로 받는 앱에서는 입력 칸 맨 앞 단어만 Space에서 영문으로 둔다
+        session.holdsFirstWord = true
+        type("dl")
+        session.holdIfFirstWord(cursor: 1)
+        XCTAssertNil(session.preview())
+        XCTAssertEqual(space(), .pass)
+        type("dkssud")
+        session.holdIfFirstWord(cursor: 9)
+        XCTAssertEqual(space(), .rewrite(delete: 6, insert: "안녕 ", then: nil))
+        // 맨 앞 단어도 바꾸기 키로는 바꾼다
+        _ = session.handle(.reset)
+        type("gks")
+        session.holdIfFirstWord(cursor: 3)
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 3, insert: "한", then: nil))
+        // 그런 앱이 아니면 맨 앞 단어도 바꾼다
+        _ = session.handle(.reset)
+        session.holdsFirstWord = false
+        type("dl")
+        session.holdIfFirstWord(cursor: 2)
+        XCTAssertEqual(space(), .rewrite(delete: 2, insert: "이 ", then: nil))
+    }
+
     func testEspansoTriggerStaysEnglish() {
         type(";go")
         XCTAssertEqual(space(), .pass)
