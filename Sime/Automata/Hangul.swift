@@ -17,7 +17,7 @@ final class Hangul {
         automata = Automata(kbd)
     }
 
-    /// 정해 둔 자판 객체로 시작한다. 영문 우선 모드가 토큰을 따로 조합할 때 쓴다.
+    /// 정해 둔 자판 객체로 시작한다. 한영 자동 모드가 토큰을 따로 조합할 때 쓴다.
     func start(keyboard kbd: KeyboardType) {
         keyboard = kbd
         automata = Automata(kbd)

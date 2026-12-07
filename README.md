@@ -6,7 +6,7 @@
 
 - 두벌식 - 기본값
 - 세모이 ([세벌식 모아치기 e](https://blog.naver.com/eekdland/220526834927))
-- 영문 우선 (실험): 영문으로 바로 치고, 두벌식 한글로 읽히는 단어만 Space, Enter, Tab에서 한글로 바꾼다
+- 한영 자동 (실험): 영문으로 바로 치고, 두벌식 한글로 읽히는 단어만 Space, Enter, Tab에서 한글로 바꾼다
 
 ## 설치
 
@@ -121,7 +121,7 @@ defaults write dev.sunb.inputmethod.sime keyboard -int 0
 defaults write dev.sunb.inputmethod.sime keyboard -int 1
 ```
 
-### 영문 우선 모드 (실험)
+### 한영 자동 모드 (실험)
 
 ```bash
 defaults write dev.sunb.inputmethod.sime keyboard -int 2
@@ -177,7 +177,7 @@ defaults write dev.sunb.inputmethod.sime hangulWords -array did
 - Vim normal mode에서 한글로 읽히는 키 뒤에 Space를 누르면 지우기가 커서 이동으로 들어갈 수 있다. Esc를 누르면 친 단어를 버린다.
 - `dubeolDouble`(연타 쌍자음) 설정의 시간 판정은 다시 조합할 때 반영되지 않는다.
 
-영어 단어 목록(`Sime/EnglishFirst/EnglishWordList.swift`)은 `scripts/gen-english-words.py`로 만든다. 겹치는 단어를 어느 쪽에 둘지도 이 스크립트에 있다.
+영어 단어 목록(`Sime/AutoSwitch/EnglishWordList.swift`)은 `scripts/gen-english-words.py`로 만든다. 겹치는 단어를 어느 쪽에 둘지도 이 스크립트에 있다.
 출처는 macOS `/usr/share/dict/words`(public domain), [NGSL](https://www.newgeneralservicelist.com/) 1.2(CC BY-SA 4.0),
 [HaneulKeyboard](https://github.com/Hyunjin-Cho/HaneulKeyboard)의 `english_supplement`(Apache-2.0)다.
 한국어 글은 한국어와 겹치는 영어 단어를 빼는 데만 쓰고 목록에 넣지 않는다.

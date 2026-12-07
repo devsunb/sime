@@ -39,7 +39,7 @@ final class KeystrokeRewriter {
 
     func start(deleteCount: Int, text: String, then: BoundaryKey?, client: IMKTextInput) {
         guard pending == nil else {
-            Log.shared.error("[EnglishFirst] 바꾸는 중에 다른 바꾸기가 들어옴")
+            Log.shared.error("[AutoSwitch] 바꾸는 중에 다른 바꾸기가 들어옴")
             return
         }
         guard deleteCount > 0 else {
@@ -61,7 +61,7 @@ final class KeystrokeRewriter {
     func intercept(_ event: NSEvent) -> Bool? {
         guard var current = pending else { return nil }
         guard event.type == .keyDown else {
-            Log.shared.error("[EnglishFirst] 바꾸는 중에 \(event.type.rawValue) 이벤트가 들어와 바꾸기를 멈춤")
+            Log.shared.error("[AutoSwitch] 바꾸는 중에 \(event.type.rawValue) 이벤트가 들어와 바꾸기를 멈춤")
             abort()
             return false
         }
@@ -74,13 +74,13 @@ final class KeystrokeRewriter {
         if keyCode == Self.sentinelKeyCode {
             pending = nil
             if current.remainingBackspaces > 0 {
-                Log.shared.error("[EnglishFirst] 지우기 \(current.remainingBackspaces)개가 돌아오지 않은 채 표시 키가 옴")
+                Log.shared.error("[AutoSwitch] 지우기 \(current.remainingBackspaces)개가 돌아오지 않은 채 표시 키가 옴")
             }
             finish(text: current.text, then: current.then, client: current.client, queued: current.queued)
             return true
         }
         guard current.queued.count < Self.maxQueued else {
-            Log.shared.error("[EnglishFirst] 붙잡은 키가 \(Self.maxQueued)개를 넘어 바꾸기를 멈춤")
+            Log.shared.error("[AutoSwitch] 붙잡은 키가 \(Self.maxQueued)개를 넘어 바꾸기를 멈춤")
             abort()
             return false
         }
@@ -91,12 +91,12 @@ final class KeystrokeRewriter {
 
     func cancel() {
         guard pending != nil else { return }
-        Log.shared.error("[EnglishFirst] 입력기가 꺼져 바꾸기를 멈춤")
+        Log.shared.error("[AutoSwitch] 입력기가 꺼져 바꾸기를 멈춤")
         abort()
     }
 
     private func finish(text: String, then: BoundaryKey?, client: IMKTextInput, queued: [QueuedKey]) {
-        Log.shared.debug("[EnglishFirst] rewrite done insert=\(text.count) replay=\(queued.count)")
+        Log.shared.debug("[AutoSwitch] rewrite done insert=\(text.count) replay=\(queued.count)")
         client.insertText(text, replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
         switch then {
         case let .enter(modifiers): post(Self.returnKeyCode, flags: Self.flags(modifiers))
@@ -109,7 +109,7 @@ final class KeystrokeRewriter {
 
     private func expire(_ expected: Int) {
         guard let current = pending, current.generation == expected else { return }
-        Log.shared.error("[EnglishFirst] 바꾸기 시간 초과, 남은 지우기 \(current.remainingBackspaces)개, 글을 넣지 않음")
+        Log.shared.error("[AutoSwitch] 바꾸기 시간 초과, 남은 지우기 \(current.remainingBackspaces)개, 글을 넣지 않음")
         abort()
     }
 
@@ -127,7 +127,7 @@ final class KeystrokeRewriter {
         let source = CGEventSource(stateID: .privateState)
         for down in [true, false] {
             guard let event = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: down) else {
-                Log.shared.error("[EnglishFirst] 키 이벤트를 만들지 못함: \(keyCode)")
+                Log.shared.error("[AutoSwitch] 키 이벤트를 만들지 못함: \(keyCode)")
                 continue
             }
             event.flags = flags
