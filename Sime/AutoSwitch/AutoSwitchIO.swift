@@ -13,6 +13,8 @@ final class KeystrokeRewriter {
     static let returnKeyCode: CGKeyCode = 0x24
     static let tabKeyCode: CGKeyCode = 0x30
     static let sentinelKeyCode: CGKeyCode = 0x5A
+    /// Sime이 보낸 키 이벤트 표시. 이벤트 탭이 자기가 보낸 키를 다시 다루지 않게 한다.
+    static let marker: Int64 = 0x5349_4D45
     /// 표시 키를 기다리는 시간. 지울 글자가 많으면 늘린다.
     static func timeout(forDeleting count: Int) -> TimeInterval { 1.0 + 0.01 * Double(count) }
     /// 붙잡을 수 있는 사용자 키 수. 넘으면 바꾸기를 멈춘다.
@@ -131,6 +133,7 @@ final class KeystrokeRewriter {
                 continue
             }
             event.flags = flags
+            event.setIntegerValueField(.eventSourceUserData, value: Self.marker)
             event.post(tap: .cghidEventTap)
         }
     }
@@ -162,6 +165,11 @@ final class KeystrokeRewriter {
 /// 영문으로 치는 동안 커서 아래에 한글 조합을 보인다.
 final class PreviewPanel {
     private let padding = NSSize(width: 6, height: 3)
+    /// 숨어 있던 미리보기를 띄우기 전에 기다리는 시간. 앱의 명령 키 알림(drop)은 키보다 늦게 오므로,
+    /// 그 사이 알림이 오면(hide) 띄우지 않아 명령 키에서 미리보기가 잠깐 떴다 사라지지 않는다.
+    /// 이미 떠 있으면 기다리지 않고 바로 고친다.
+    static let appearDelay: TimeInterval = 0.1
+    private var pending: DispatchWorkItem?
 
     private lazy var label: NSTextField = {
         let label = NSTextField(labelWithString: "")
@@ -192,7 +200,7 @@ final class PreviewPanel {
         return panel
     }()
 
-    func show(text: String, converts: Bool, client: IMKTextInput) {
+    func show(text: String, client: IMKTextInput) {
         var caret = NSRect.zero
         _ = client.attributes(forCharacterIndex: 0, lineHeightRectangle: &caret)
         guard caret != .zero else {
@@ -200,8 +208,22 @@ final class PreviewPanel {
             hide()
             return
         }
+        pending?.cancel()
+        pending = nil
+        guard panel.isVisible else {
+            let item = DispatchWorkItem { [weak self] in
+                self?.pending = nil
+                self?.present(text: text, caret: caret)
+            }
+            pending = item
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.appearDelay, execute: item)
+            return
+        }
+        present(text: text, caret: caret)
+    }
+
+    private func present(text: String, caret: NSRect) {
         label.stringValue = text
-        label.textColor = converts ? .labelColor : .secondaryLabelColor
         label.sizeToFit()
         let size = NSSize(width: label.frame.width + padding.width * 2, height: label.frame.height + padding.height * 2)
         panel.setContentSize(size)
@@ -211,6 +233,8 @@ final class PreviewPanel {
     }
 
     func hide() {
+        pending?.cancel()
+        pending = nil
         guard panel.isVisible else { return }
         panel.orderOut(nil)
     }

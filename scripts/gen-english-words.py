@@ -16,6 +16,7 @@
 import argparse
 import pathlib
 import re
+import subprocess
 import sys
 
 KEYS = {'q': 'ㅂ', 'w': 'ㅈ', 'e': 'ㄷ', 'r': 'ㄱ', 't': 'ㅅ', 'y': 'ㅛ', 'u': 'ㅕ', 'i': 'ㅑ', 'o': 'ㅐ', 'p': 'ㅔ',
@@ -45,8 +46,13 @@ str int ptr ref obj arg args param util lib bin etc var usr opt dev api cli url 
 jsx css html json yaml toml md txt pdf png svg sql db ui ux id ids io os ok vim nvim emacs tmux zsh bash fish kanata
 espanso todo wip nit pr prs ci cd""".split()
 
-# 흔한 한국어 어절이나 자모 표현과 키가 같은 명령과 단어. 옆 단어가 한글이면 한글, 아니면 영문으로 둔다.
-CONTEXT_WORDS = {'rm', 'to', 'so', 'go', 'god', 'dir', 'cmd', 'cls', 'did', 'cp', 'du', 'gh', 'sh', 'dd', 'cc', 'fd'}
+# 흔한 한국어 어절이나 자모 표현과 키가 같은 명령과 단어. 영어 목록에 넣지 않아 한글로 바꾼다.
+# 명령으로 칠 때는 zsh, nvim, Emacs가 명령 키를 알려 바꾸지 않게 하고, 그 밖에서는 바꾸기 키로 되돌린다.
+KOREAN_WORDS = {'rm', 'to', 'so', 'go', 'god', 'dir', 'cmd', 'cls', 'did', 'cp', 'du', 'gh', 'sh', 'dd', 'cc', 'fd'}
+
+# 명령 이름을 모을 기본 폴더
+COMMAND_DIRS = ['/bin', '/sbin', '/usr/bin', '/usr/sbin', '/opt/homebrew/bin', '~/.local/bin',
+                '~/.local/share/mise/shims']
 
 PARTICLES = """은 는 이 가 을 를 에 의 로 으로 와 과 도 만 에서 에게 한테 까지 부터 보다 처럼 이나 나 랑 이랑 이라 라
 이다 입니다 이에요 예요 이고 고 인데 이야 야 이면 면 으로는 로는 에는 에서는 에도 에서도 으로도 로도 뿐 까지는 부터는
@@ -155,6 +161,15 @@ def korean_frequency(corpus_dir):
     return freq
 
 
+def zsh_names():
+    """대화형 zsh의 alias와 함수 이름. 값은 읽지 않는다."""
+    out = subprocess.run(['zsh', '-ic', 'print -l ${(k)aliases} ${(k)functions}'], stdin=subprocess.DEVNULL,
+                         capture_output=True, text=True, timeout=30)
+    if out.returncode != 0:
+        sys.exit(f'zsh alias와 함수 이름을 읽지 못했다(exit {out.returncode}). --zsh 없이 돌리면 건너뛴다.')
+    return {n for n in out.stdout.split() if re.fullmatch(r'[a-z]{2,}', n)}
+
+
 def swift_literal(words):
     body = '\n'.join(sorted(words))
     return '#"""\n' + body + '\n"""#'
@@ -165,6 +180,10 @@ def main():
     ap.add_argument('--haneul-dir', required=True, help='english_common.txt, english_supplement.txt가 있는 폴더')
     ap.add_argument('--korean-corpus', required=True, help='한국어 글(.md/.org/.txt)이 있는 폴더')
     ap.add_argument('--out', default='Sime/AutoSwitch/EnglishWordList.swift')
+    ap.add_argument('--zsh', action='store_true',
+                    help='대화형 zsh의 alias와 함수 이름도 모은다. 개인 이름이 목록에 들어가므로 공개 목록에는 쓰지 않는다')
+    ap.add_argument('--command-dir', action='append', default=None,
+                    help='명령 이름을 모을 폴더. 여러 번 줄 수 있다. 주지 않으면 흔한 bin 폴더를 본다')
     args = ap.parse_args()
 
     haneul = pathlib.Path(args.haneul_dir)
@@ -183,7 +202,7 @@ def main():
 
     english, collisions = set(), []
     for w in core | broad:
-        if w in CONTEXT_WORDS:
+        if w in KOREAN_WORDS:
             continue
         text, clean = compose(w)
         if text is None:
@@ -198,6 +217,27 @@ def main():
         if hits >= 1 and w not in core:
             continue
         english.add(w)
+
+    # 셸 명령(su, vi, gpg)은 영어로 둔다. 흔한 한국어 어절과 같으면(du = 여) 한글로 둔다.
+    korean_words = set(KOREAN_WORDS)
+    command_dirs = args.command_dir or COMMAND_DIRS
+    commands = set()
+    for d in command_dirs:
+        p = pathlib.Path(d).expanduser()
+        if p.is_dir():
+            commands |= {f.name for f in p.iterdir() if re.fullmatch(r'[a-z]{2,}', f.name)}
+    if args.zsh:
+        commands |= zsh_names()
+    added_commands, korean_commands = 0, []
+    for w in sorted(commands - english - korean_words):
+        text, clean = compose(w)
+        if text is None or not clean:
+            continue
+        if korean_keys.get(w, 0) >= 3:
+            korean_commands.append(f'{w}={text}')
+        else:
+            english.add(w)
+            added_commands += 1
 
     particle_keys = {keys_of(p) for p in PARTICLES}
 
@@ -229,12 +269,12 @@ def main():
         f'    /// 끝이 조사 키와 같지만 그 자체로 영어인 단어 {len(whole_words)}개\n'
         f'    static let wholeWords = {swift_literal(whole_words)}\n\n'
         f'    /// 영어 뒤에 붙여 치는 조사의 두벌식 키 {len(particle_keys)}개\n'
-        f'    static let particleKeys = {swift_literal(particle_keys)}\n\n'
-        f'    /// 옆 단어가 한글이면 한글, 아니면 영문으로 두는 단어 {len(CONTEXT_WORDS)}개\n'
-        f'    static let contextWords = {swift_literal(CONTEXT_WORDS)}\n'
+        f'    static let particleKeys = {swift_literal(particle_keys)}\n'
         '}\n', encoding='utf-8')
     print(f'english={len(english)} splitBlock={len(split_block)} wholeWords={len(whole_words)} -> {out}')
     print('흔한 한국어와 겹쳐 한글 쪽으로 둔 영어 단어: ' + ' '.join(sorted(collisions)))
+    print(f'명령 이름 {added_commands}개를 영어로, 한국어와 겹치는 명령 {len(korean_commands)}개를 한글로: '
+          + ' '.join(korean_commands))
 
 
 if __name__ == '__main__':

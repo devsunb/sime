@@ -3,8 +3,9 @@
 // Browne, Culligan & Phillips), HaneulKeyboard english_supplement (Apache-2.0).
 
 enum EnglishWordList {
-    /// 두벌식으로 완성 음절이 되는 영어 단어 4687개
+    /// 두벌식으로 완성 음절이 되는 영어 단어 4765개
     static let english = #"""
+ab
 ababdeh
 abaciscus
 aback
@@ -104,6 +105,7 @@ akeake
 akeley
 akey
 akroasis
+al
 alabama
 alabaman
 alacha
@@ -133,6 +135,7 @@ alcor
 alcoran
 aldane
 aldus
+ale
 aleak
 alebench
 alecithal
@@ -253,6 +256,7 @@ amrap
 amrapd
 amraps
 amsel
+amt
 amtman
 amvis
 amzn
@@ -395,6 +399,7 @@ anlaut
 anseis
 ansel
 ansu
+ant
 antal
 antanaclasis
 antanandro
@@ -656,6 +661,7 @@ autotoxicosis
 autotoxis
 autotruck
 auv
+auval
 auxotox
 ayah
 cbt
@@ -790,6 +796,7 @@ chebel
 chechen
 check
 checkd
+checkgid
 checkrow
 checks
 checkwork
@@ -818,6 +825,7 @@ cheth
 chevy
 chewbark
 chewy
+chfn
 chgrp
 chgrpd
 chgrps
@@ -887,6 +895,7 @@ chrysogen
 chrysosperm
 chrysothrix
 chrysotis
+chsh
 chwana
 chzzk
 chzzkd
@@ -900,6 +909,7 @@ circle
 circleci
 circlecid
 circlecis
+circo
 circus
 circusy
 cirque
@@ -944,6 +954,7 @@ civism
 civitan
 civvy
 cixo
+cjxl
 clachan
 clack
 clackama
@@ -1307,6 +1318,8 @@ coxitis
 coxy
 cozen
 cozy
+cpack
+cpan
 cpc
 cpv
 cuchan
@@ -1438,6 +1451,7 @@ dheneb
 dheri
 dhoti
 dhow
+di
 diabasic
 diabetic
 diabrosis
@@ -1543,6 +1557,7 @@ dirichletian
 dirigent
 dirk
 dirl
+dirname
 dirndl
 dirt
 dirten
@@ -1656,6 +1671,7 @@ ditrocha
 ditrochean
 ditto
 ditty
+div
 divalent
 divan
 divel
@@ -1678,7 +1694,10 @@ dizzy
 django
 djangod
 djangos
+djxl
 dlc
+dmc
+dnctl
 dng
 do
 doab
@@ -1749,6 +1768,7 @@ dory
 dosis
 dositheans
 dossman
+dot
 dotal
 dotenv
 dotish
@@ -1793,6 +1813,7 @@ dozend
 dozens
 dozenth
 dozy
+dua
 duadic
 dual
 duala
@@ -1845,6 +1866,7 @@ dusty
 dutch
 dutchd
 dutchs
+duti
 duty
 dutyd
 dutys
@@ -1910,6 +1932,7 @@ elaps
 elatha
 elator
 elcaja
+elcheck
 elden
 eldend
 eldens
@@ -2233,6 +2256,7 @@ fishway
 fishweir
 fishworks
 fishworm
+fisql
 fissidens
 fissural
 fissuriform
@@ -2253,6 +2277,7 @@ fix
 fixidity
 fixity
 fixme
+fixproc
 fizgig
 fizzle
 fizzy
@@ -2319,6 +2344,7 @@ fley
 fmt
 fn
 fnc
+fnlfmt
 foal
 foam
 foc
@@ -2432,6 +2458,7 @@ foxfish
 foxish
 foxy
 fozy
+fpack
 fps
 fpv
 fuchsia
@@ -2507,20 +2534,24 @@ ghaznevid
 ghegish
 gheleem
 ghent
+ghostid
 ghostish
 ghostism
 ghostland
 ghosty
 ghrush
+gi
 giant
 giantish
 giantism
 giantry
+gid
 giddify
 giddy
 gien
 gienah
 gif
+giffix
 gift
 giftie
 gigantic
@@ -2559,6 +2590,7 @@ gitksan
 gitlab
 gitlabd
 gitlabs
+gitleaks
 gittith
 gitzo
 gitzod
@@ -2605,8 +2637,10 @@ gleemaiden
 gleeman
 glen
 glent
+gls
+glslc
+gmake
 gmc
-gmv
 gnaeus
 gnarl
 gnash
@@ -2618,6 +2652,8 @@ gnc
 gneissic
 gneissitic
 gneissy
+gnl
+gnproc
 goal
 goala
 goald
@@ -2640,6 +2676,7 @@ goetic
 goetical
 goety
 goffle
+gofmt
 goggle
 gogo
 goral
@@ -2673,6 +2710,11 @@ gowl
 gown
 gownsman
 gowpen
+gpathchk
+gpdlc
+gpg
+gpgsm
+gpr
 gpt
 guaba
 guacharo
@@ -2703,6 +2745,7 @@ guayaba
 guaycuru
 guaycuruan
 guayroto
+gud
 gudame
 guddle
 guemal
@@ -2750,9 +2793,12 @@ gyric
 gyro
 gyrowheel
 gyrus
+qmake
+qml
 qnap
 qnapd
 qnaps
+qodana
 quab
 quack
 quackery
@@ -2807,6 +2853,7 @@ query
 queue
 quey
 qurti
+rbs
 rbw
 rhabditiform
 rhabditis
@@ -2845,6 +2892,7 @@ rhodocystis
 rhodosperm
 rhoecus
 rhoeo
+ri
 rial
 riancy
 riant
@@ -3100,6 +3148,7 @@ ryzend
 ryzens
 sbc
 sbs
+sha
 shab
 shaban
 shabash
@@ -3160,6 +3209,7 @@ shaptan
 shari
 sharia
 shark
+sharkd
 sharn
 sharp
 sharpd
@@ -3218,6 +3268,7 @@ sheth
 shetland
 shetlandic
 sheugh
+shfmt
 shoa
 shoal
 shock
@@ -3426,7 +3477,11 @@ slangism
 slangy
 slant
 slap
+slapacl
+slapauth
+slapdn
 slape
+slapschema
 slapstick
 slash
 slath
@@ -3454,6 +3509,7 @@ sleepwort
 sleigh
 sleight
 sleighty
+slencheck
 slendang
 slent
 slept
@@ -3480,6 +3536,7 @@ smeek
 smegma
 smelt
 smeltman
+smem
 smeth
 smethe
 smriti
@@ -3520,6 +3577,8 @@ sneap
 sneb
 sneck
 snerp
+sntp
+sntpd
 snx
 soak
 soaken
@@ -3678,6 +3737,7 @@ spatial
 spavie
 spawn
 spay
+spctl
 speak
 speakd
 speaks
@@ -3729,6 +3789,7 @@ spermatozoan
 spermaturia
 speuchan
 spewy
+spfquery
 spraich
 sprang
 sprangle
@@ -3753,6 +3814,7 @@ sprue
 sprug
 spry
 spx
+su
 suaharo
 suant
 suasory
@@ -4029,6 +4091,7 @@ thwittle
 tiam
 tiang
 tiao
+tic
 tical
 ticement
 tick
@@ -4060,6 +4123,7 @@ tifa
 tiffie
 tiffish
 tiffle
+tiffmedian
 tiffy
 tift
 tight
@@ -4137,6 +4201,7 @@ todod
 todos
 todus
 tody
+toe
 toetoe
 toffish
 toffy
@@ -4328,6 +4393,7 @@ tutwork
 tuwi
 tuzla
 tuzzle
+ty
 tyche
 tydie
 tyrant
@@ -4337,6 +4403,8 @@ tyriasis
 tyro
 tyrrhene
 tyto
+vhs
+vi
 via
 vial
 viald
@@ -4366,6 +4434,7 @@ video
 videod
 videos
 vidian
+vidir
 vidry
 vidua
 vidual
@@ -4399,6 +4468,7 @@ virucidal
 viruela
 virus
 viruscidal
+vis
 visang
 visaya
 visayan
@@ -4422,6 +4492,7 @@ visto
 visual
 visuald
 visuals
+visudo
 vital
 vitald
 vitals
@@ -4486,6 +4557,7 @@ whap
 wharl
 wharp
 whasle
+whatis
 whatna
 whau
 whaur
@@ -4573,6 +4645,7 @@ wishoskan
 wishram
 wishs
 wisht
+wishwn
 wisp
 wistit
 wistiti
@@ -4646,8 +4719,10 @@ wuzu
 wuzzle
 wuzzy
 wyandot
+xhs
 xicak
 xoana
+xpath
 xpeng
 xperia
 xurel
@@ -4659,6 +4734,8 @@ xystus
 zbrush
 zbrushd
 zbrushs
+zic
+zig
 zigbang
 zirai
 zirak
@@ -4667,6 +4744,7 @@ zizia
 zkevm
 zkevmd
 zkevms
+zls
 zoantharia
 zoantharian
 zoanthodeme
@@ -4694,9 +4772,13 @@ zyryan
 zythem
 """#
 
-    /// 한국어 어절의 앞부분과 같아 조사 분리에 쓰지 않는 단어 0개
+    /// 한국어 어절의 앞부분과 같아 조사 분리에 쓰지 않는 단어 5개
     static let splitBlock = #"""
-
+ale
+gud
+shfmt
+ska
+vhs
 """#
 
     /// 끝이 조사 키와 같지만 그 자체로 영어인 단어 1206개
@@ -5989,25 +6071,5 @@ sms
 whck
 wlaks
 wy
-"""#
-
-    /// 옆 단어가 한글이면 한글, 아니면 영문으로 두는 단어 16개
-    static let contextWords = #"""
-cc
-cls
-cmd
-cp
-dd
-did
-dir
-du
-fd
-gh
-go
-god
-rm
-sh
-so
-to
 """#
 }

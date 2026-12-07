@@ -1,5 +1,6 @@
 import Carbon
 import InputMethodKit
+import notify
 
 // MARK: - KeyCode Constants
 
@@ -59,6 +60,16 @@ open class SimeInputController: IMKInputController {
     private static var sharedEventTap: CFMachPort?
     private static var sharedRunLoopSource: CFRunLoopSource?
     private static weak var activeController: SimeInputController?
+    private static var dropToken: Int32 = 0
+    private static var holdToken: Int32 = 0
+    private static var dropRegistered = false
+
+    /// 앱 글에 들어가지 않는 명령 키(Vim normal mode의 gg, InsertEnter 앞의 i)를 받을 때 편집기가 보내는 Darwin 알림.
+    /// 받으면 쌓인 단어를 버린다.
+    static let dropNotification = "dev.sunb.inputmethod.sime.drop"
+    /// 앱 글에 들어가는 명령(zsh 명령줄, : 명령줄)의 키를 받을 때 보내는 Darwin 알림. 받으면 쌓인 단어를 자동으로
+    /// 바꾸지 않고 영문으로 두며, 바꾸기 키로는 바꿀 수 있다.
+    static let holdNotification = "dev.sunb.inputmethod.sime.hold"
 
     // MARK: - Properties
 
@@ -83,6 +94,26 @@ open class SimeInputController: IMKInputController {
         setupNotificationObservers()
         setupKeyUpMonitorIfNeeded()
         SimeInputController.setupSharedEventTap(controller: self)
+        SimeInputController.setupDropNotification()
+    }
+
+    private static func setupDropNotification() {
+        guard !dropRegistered else { return }
+        dropRegistered = true
+        let status = notify_register_dispatch(dropNotification, &dropToken, .main) { _ in
+            guard let controller = SimeInputController.activeController else { return }
+            controller.autoSwitch.handle(.reset)
+            controller.previewPanel.hide()
+            Log.shared.debug("[AutoSwitch] drop by notification")
+        }
+        if status != 0 { Log.shared.error("[AutoSwitch] drop notification register failed: \(status)") }
+        let holdStatus = notify_register_dispatch(holdNotification, &holdToken, .main) { _ in
+            guard let controller = SimeInputController.activeController else { return }
+            controller.autoSwitch.holdEnglish()
+            controller.previewPanel.hide()
+            Log.shared.debug("[AutoSwitch] hold by notification")
+        }
+        if holdStatus != 0 { Log.shared.error("[AutoSwitch] hold notification register failed: \(holdStatus)") }
     }
 
     deinit {
@@ -148,11 +179,17 @@ open class SimeInputController: IMKInputController {
         guard let tap = CGEvent.tapCreate(
             tap: .cgSessionEventTap,
             place: .headInsertEventTap,
-            options: .listenOnly,
+            options: .defaultTap,
             eventsOfInterest: eventMask,
-            callback: { _, _, event, _ -> Unmanaged<CGEvent>? in
-                SimeInputController.activeController?.handleEventTapKeyDown(event)
-                return Unmanaged.passUnretained(event)
+            callback: { _, type, event, _ -> Unmanaged<CGEvent>? in
+                // 처리가 늦거나 사용자 입력으로 탭이 꺼지면 다시 켠다
+                if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                    Log.shared.error("[Input] CGEventTap 꺼짐(\(type.rawValue)), 다시 켬")
+                    if let tap = SimeInputController.sharedEventTap { CGEvent.tapEnable(tap: tap, enable: true) }
+                    return Unmanaged.passUnretained(event)
+                }
+                let swallow = SimeInputController.activeController?.handleEventTapKeyDown(event) ?? false
+                return swallow ? nil : Unmanaged.passUnretained(event)
             },
             userInfo: nil
         ) else {
@@ -169,31 +206,63 @@ open class SimeInputController: IMKInputController {
         }
     }
 
-    private func handleEventTapKeyDown(_ event: CGEvent) {
+    /// 이벤트 탭에서 본 keyDown. 앱에 보내지 않고 먹을 때 true를 돌려준다.
+    private func handleEventTapKeyDown(_ event: CGEvent) -> Bool {
+        if event.getIntegerValueField(.eventSourceUserData) == KeystrokeRewriter.marker { return false }
         let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
         let flags = event.flags
 
         if isAutoSwitch {
-            // 앱 메뉴가 먼저 가져가 handle에 오지 않는 단축키도 커서를 옮길 수 있으므로 토큰을 버린다
-            // Enter, Tab, 이동 키는 수정키가 있어도 handle에서 경계로 다룬다(Shift/Opt+Enter 개행, Shift+방향키 선택)
-            let boundary = keyCode == KeyCode.enter || keyCode == KeyCode.keypadEnter || keyCode == KeyCode.tab
-                || KeyCode.moveKeys.contains(keyCode)
             let modified = flags.contains(.maskCommand) || flags.contains(.maskAlternate) || flags.contains(.maskControl)
-            if !rewriter.isBusy, !boundary, KeyCode.compositionKeys.contains(keyCode) || modified {
-                resetAutoSwitch()
+            // Cmd/Opt/Ctrl+이동 키와 Enter는 앱이 먼저 가져가 handle에 오지 않을 수 있어(Emacs의 M-RET) 여기서 확정하고,
+            // 바꿀 때는 키를 붙잡았다가 다시 보낸다
+            let enter = keyCode == KeyCode.enter || keyCode == KeyCode.keypadEnter
+            if modified, enter || KeyCode.moveKeys.contains(keyCode), !rewriter.isBusy, !IsSecureEventInputEnabled() {
+                autoSwitch.documentTail = documentTail(client())
+                let modifiers = Self.modifiers(flags)
+                let action = autoSwitch.handle(enter
+                    ? .enter(modifiers.subtracting([.function, .numericPad]))
+                    : .move(keyCode, modifiers))
+                if case .rewrite = action { Log.shared.info("[Stats] auto") }
+                previewPanel.hide()
+                if case .rewrite = action { return perform(action, client()) }
+                return false
             }
-            return
+            handleAutoSwitchTap(keyCode: keyCode, modified: modified)
+            return false
         }
 
         // Escape, 방향키, Home/End, Page Up/Down, Function 키: modifier 무관하게 항상 Composition
         if KeyCode.compositionKeys.contains(keyCode) {
             commitComposition(client())
-            return
+            return false
         }
 
         // Cmd/Ctrl/Opt 조합: 모든 키에 대해 Composition
         if flags.contains(.maskCommand) || flags.contains(.maskAlternate) || flags.contains(.maskControl) {
             commitComposition(client())
+        }
+        return false
+    }
+
+    private static func modifiers(_ flags: CGEventFlags) -> KeyModifiers {
+        var modifiers: KeyModifiers = []
+        if flags.contains(.maskShift) { modifiers.insert(.shift) }
+        if flags.contains(.maskAlternate) { modifiers.insert(.option) }
+        if flags.contains(.maskControl) { modifiers.insert(.control) }
+        if flags.contains(.maskCommand) { modifiers.insert(.command) }
+        if flags.contains(.maskSecondaryFn) { modifiers.insert(.function) }
+        if flags.contains(.maskNumericPad) { modifiers.insert(.numericPad) }
+        return modifiers
+    }
+
+    private func handleAutoSwitchTap(keyCode: UInt16, modified: Bool) {
+        // 앱 메뉴가 먼저 가져가 handle에 오지 않는 단축키도 커서를 옮길 수 있으므로 토큰을 버린다
+        // Enter, Tab, 이동 키는 경계로 다룬다. 조합 키가 붙은 Enter와 이동 키는 위에서, 나머지는 handle에서 확정한다
+        let boundary = keyCode == KeyCode.enter || keyCode == KeyCode.keypadEnter || keyCode == KeyCode.tab
+            || KeyCode.moveKeys.contains(keyCode)
+        if !rewriter.isBusy, !boundary, KeyCode.compositionKeys.contains(keyCode) || modified {
+            resetAutoSwitch()
         }
     }
 
@@ -283,7 +352,29 @@ open class SimeInputController: IMKInputController {
         return false
     }
 
-    override open func menu() -> NSMenu! { nil }
+    /// 입력 메뉴에서 한영 자동 모드와 두벌식을 고른다. 타자 연습처럼 조합하며 쳐야 하는 곳에서 두벌식으로 바꾼다.
+    override open func menu() -> NSMenu! {
+        let menu = NSMenu()
+        let current = OptHandler.shared.keyboardTag
+        let items: [(String, Selector, Int)] = [
+            ("한영 자동", #selector(selectAutoSwitch(_:)), KeyboardKind.autoSwitch.rawValue),
+            ("두벌식", #selector(selectDubeol(_:)), KeyboardKind.dubeol.rawValue),
+        ]
+        for (title, action, tag) in items {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.state = current == tag ? .on : .off
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    @objc private func selectAutoSwitch(_ sender: Any?) {
+        OptHandler.shared.setKeyboard(KeyboardKind.autoSwitch.rawValue)
+    }
+
+    @objc private func selectDubeol(_ sender: Any?) {
+        OptHandler.shared.setKeyboard(KeyboardKind.dubeol.rawValue)
+    }
 
     // MARK: - Key Event Handling
 
@@ -375,6 +466,7 @@ open class SimeInputController: IMKInputController {
 
     private func configureAutoSwitch(_ sender: Any!) {
         let client = sender as? IMKTextInput
+        UserWordFiles.shared.refresh(force: true)
         autoSwitch.detector.lists = AutoSwitchLists.current()
         autoSwitch.reset()
         Log.shared.debug("[AutoSwitch] activate client=\(client?.bundleIdentifier() ?? "nil")")
@@ -397,7 +489,14 @@ open class SimeInputController: IMKInputController {
             return false
         }
         let key = sessionKey(for: event)
+        autoSwitch.shiftSpaceFlips = OptHandler.shared.shiftSpaceFlipEnabled
+        if key.isBoundary {
+            if UserWordFiles.shared.refresh() { autoSwitch.detector.lists = AutoSwitchLists.current() }
+            autoSwitch.documentTail = documentTail(sender)
+        }
         let action = autoSwitch.handle(key)
+        if case .rewrite = action { Log.shared.info(key == .flip ? "[Stats] flip" : "[Stats] auto") }
+        if key == .flip, action == .consume { Log.shared.info("[Stats] flip-none") }
         if case .character = key {} else {
             Log.shared.debug("[AutoSwitch] key=\(event.keyCode) repeat=\(event.isARepeat) token=\(autoSwitch.token.count)")
         }
@@ -418,7 +517,9 @@ open class SimeInputController: IMKInputController {
         if flags.contains(.command) { modifiers.insert(.command) }
         if flags.contains(.function) { modifiers.insert(.function) }
         if flags.contains(.numericPad) { modifiers.insert(.numericPad) }
+        let plain = !flags.contains(.command) && !flags.contains(.option) && !flags.contains(.control)
         switch event.keyCode {
+        case let code where Int(code) == OptHandler.shared.flipKeyCode && plain && !flags.contains(.shift): return .flip
         case let code where KeyCode.moveKeys.contains(code): return .move(code, modifiers)
         case KeyCode.enter, KeyCode.keypadEnter: return .enter(modifiers.subtracting([.function, .numericPad]))
         case KeyCode.tab where !modifiers.contains(.command): return .tab(modifiers.subtracting([.function, .numericPad]))
@@ -442,10 +543,33 @@ open class SimeInputController: IMKInputController {
         return .character(ch, shift: shift, time: event.timestamp)
     }
 
+    /// 커서 앞 글(세션이 바라는 길이, UTF-16). 앱이 선택 범위나 글을 알려 주지 않으면 nil이고, 세션은 친 키가
+    /// 모두 앱 글에 들어갔다고 본다. 알려 주는 앱에서는 Vim 명령 키처럼 글로 들어가지 않은 키를 가려낸다.
+    private func documentTail(_ sender: Any?) -> String? {
+        let length = autoSwitch.tailLength
+        guard length > 0, let client = sender as? IMKTextInput else { return nil }
+        let selection = client.selectedRange()
+        guard selection.location != NSNotFound, selection.length == 0 else {
+            Log.shared.debug("[AutoSwitch] tail=unknown selection")
+            return nil
+        }
+        let start = max(0, selection.location - length)
+        let range = NSRange(location: start, length: selection.location - start)
+        guard range.length > 0, let text = client.attributedSubstring(from: range)?.string,
+              text.utf16.count == range.length else {
+            Log.shared.debug("[AutoSwitch] tail=unknown text")
+            return nil
+        }
+        Log.shared.debug("[AutoSwitch] tail=known")
+        return text
+    }
+
     private func perform(_ action: SessionAction, _ sender: Any!) -> Bool {
         switch action {
         case .pass:
             return false
+        case .consume:
+            return true
         case let .insert(text):
             guard let client = sender as? IMKTextInput else {
                 Log.shared.error("[AutoSwitch] 클라이언트가 없어 글을 넣지 못함")
@@ -466,11 +590,11 @@ open class SimeInputController: IMKInputController {
 
     private func updatePreview(_ sender: Any!) {
         guard OptHandler.shared.previewEnabled, !rewriter.isBusy,
-              let client = sender as? IMKTextInput, let preview = autoSwitch.preview() else {
+              let client = sender as? IMKTextInput, let preview = autoSwitch.preview(tail: documentTail(sender)) else {
             previewPanel.hide()
             return
         }
-        previewPanel.show(text: preview.text, converts: preview.converts, client: client)
+        previewPanel.show(text: preview, client: client)
     }
 
     // MARK: - Helper Methods
