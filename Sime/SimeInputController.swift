@@ -572,7 +572,11 @@ open class SimeInputController: IMKInputController {
             Log.shared.debug("[AutoSwitch] tail=unknown text")
             return nil
         }
-        Log.shared.debug("[AutoSwitch] tail=known")
+        if AutoSwitchSession.isPlaceholder(text) {
+            Log.shared.debug("[AutoSwitch] tail=unknown placeholder")
+            return nil
+        }
+        Log.shared.debug("[AutoSwitch] tail=known location=\(selection.location) length=\(range.length)")
         return text
     }
 
