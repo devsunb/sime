@@ -307,11 +307,11 @@ final class AutoSwitchDetector {
     }
 
     /// 규칙: 낱자모 없이 한글로 읽히고 영어 목록에 없으면 한글, 나머지는 영문.
-    /// 자모 표현(ㅋㅋ), 한글 단어에 붙인 자모 묶음(좋다ㅋㅋ), 영어 뒤 조사(git은)는 따로 본다.
+    /// 한글 단어에 붙인 자모 묶음(좋다ㅋㅋ), 영어 뒤 조사(git은)는 따로 본다. 자모만으로 된 표현(ㅋㅋ, ㅇㅇ)은
+    /// 같은 키를 되풀이하는 명령(zz, dd)과 겹쳐 영문으로 두고, 바꾸기 키로만 바꾼다.
     func verdict(core typed: String) -> TokenVerdict {
         guard !typed.isEmpty else { return .english }
         let core = Self.undoShiftRollover(typed)
-        if let expression = Self.punctuatedJamoExpressions[core] { return .korean(expression) }
         if let (cut, suffix, kind) = Self.afterPrefix(core), kind != .other {
             if kind == .identifier {
                 // F19가, utf8에: 글자가 섞인 앞부분 뒤에는 조사만 바꾼다
@@ -332,7 +332,6 @@ final class AutoSwitchDetector {
             return split(core, wholeIsClean: false) ?? .english
         }
         if !StrictDubeol.isComplete(core) {
-            if Self.isJamoExpression(composed.text) { return .korean(composed.text) }
             if let mixed = jamoRunBesideKorean(core) { return .korean(mixed) }
             return split(core, wholeIsClean: false) ?? .english
         }
