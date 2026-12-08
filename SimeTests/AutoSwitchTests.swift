@@ -554,6 +554,15 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertFalse(AutoSwitchSession.isPlaceholder("dkssud"))
     }
 
+    func testRelayFieldIsNotDocumentText() {
+        // Chrome의 Google Docs는 숨은 칸에 방금 친 글자 하나만 남긴다(커서 1)
+        XCTAssertTrue(AutoSwitchSession.isRelayField(cursor: 1, requested: 6))
+        XCTAssertTrue(AutoSwitchSession.isRelayField(cursor: 0, requested: 2))
+        // 한 글자만 물을 때와 칸에 글이 쌓이는 보통 입력 칸은 그 글을 쓴다
+        XCTAssertFalse(AutoSwitchSession.isRelayField(cursor: 1, requested: 1))
+        XCTAssertFalse(AutoSwitchSession.isRelayField(cursor: 6, requested: 7))
+    }
+
     func testEspansoTriggerStaysEnglish() {
         type(";go")
         XCTAssertEqual(space(), .pass)
