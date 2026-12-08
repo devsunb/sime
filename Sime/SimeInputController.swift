@@ -82,6 +82,8 @@ open class SimeInputController: IMKInputController {
     private lazy var autoSwitch = AutoSwitchSession(detector: AutoSwitchDetector(lists: .builtin))
     private let rewriter = KeystrokeRewriter()
     private lazy var previewPanel = PreviewPanel()
+    /// 단어를 마지막으로 비운 원인과 그 뒤 받은 글자 키 수. 바꾸기 키가 바꿀 단어를 찾지 못한 까닭을 로그로 가른다.
+    private var lastClear = (reason: "start", time: Date(), characters: 0)
 
     private var isAutoSwitch: Bool {
         OptHandler.shared.keyboardTag == KeyboardKind.autoSwitch.rawValue
@@ -103,6 +105,7 @@ open class SimeInputController: IMKInputController {
         let status = notify_register_dispatch(dropNotification, &dropToken, .main) { _ in
             guard let controller = SimeInputController.activeController else { return }
             controller.autoSwitch.handle(.reset)
+            controller.noteClear("drop")
             controller.previewPanel.hide()
             Log.shared.debug("[AutoSwitch] drop by notification")
         }
@@ -262,7 +265,7 @@ open class SimeInputController: IMKInputController {
         let boundary = keyCode == KeyCode.enter || keyCode == KeyCode.keypadEnter || keyCode == KeyCode.tab
             || KeyCode.moveKeys.contains(keyCode)
         if !rewriter.isBusy, !boundary, KeyCode.compositionKeys.contains(keyCode) || modified {
-            resetAutoSwitch()
+            resetAutoSwitch("tap key=\(keyCode)")
         }
     }
 
@@ -270,7 +273,7 @@ open class SimeInputController: IMKInputController {
 
     @objc private func keyboardDidChange(_ notification: Notification) {
         guard let tag = notification.userInfo?["tag"] as? Int else { return }
-        resetAutoSwitch()
+        resetAutoSwitch("keyboard")
         hangul.flush()
         hangul.stop()
         hangul.start(tag)
@@ -300,7 +303,7 @@ open class SimeInputController: IMKInputController {
     override open func deactivateServer(_ sender: Any!) {
         super.deactivateServer(sender)
         rewriter.cancel()
-        resetAutoSwitch()
+        resetAutoSwitch("deactivate")
         hangul.flush()
         updateDisplay(sender)
         hangul.stop()
@@ -325,7 +328,7 @@ open class SimeInputController: IMKInputController {
 
     override open func commitComposition(_ sender: Any!) {
         if isAutoSwitch {
-            if !rewriter.isBusy { resetAutoSwitch() }
+            if !rewriter.isBusy { resetAutoSwitch("commitComposition") }
             return
         }
         hangul.flush()
@@ -471,10 +474,16 @@ open class SimeInputController: IMKInputController {
         autoSwitch.reset()
         let bundle = client?.bundleIdentifier()
         autoSwitch.holdsFirstWord = bundle.map(OptHandler.shared.firstWordEnglishApps.contains) ?? false
+        noteClear("activate")
         Log.shared.debug("[AutoSwitch] activate client=\(bundle ?? "nil") firstWord=\(autoSwitch.holdsFirstWord)")
     }
 
-    private func resetAutoSwitch() {
+    private func noteClear(_ reason: String) {
+        lastClear = (reason, Date(), 0)
+    }
+
+    private func resetAutoSwitch(_ reason: String) {
+        noteClear(reason)
         autoSwitch.reset()
         previewPanel.hide()
     }
@@ -483,11 +492,11 @@ open class SimeInputController: IMKInputController {
         if let consumed = rewriter.intercept(event) { return consumed }
         // 비밀번호 입력 중에는 토큰을 기록하지도, 미리 보이지도, 바꾸지도 않는다
         if IsSecureEventInputEnabled() {
-            resetAutoSwitch()
+            resetAutoSwitch("secure")
             return false
         }
         guard event.type == .keyDown else {
-            resetAutoSwitch()
+            resetAutoSwitch("event")
             return false
         }
         let key = sessionKey(for: event)
@@ -499,7 +508,18 @@ open class SimeInputController: IMKInputController {
         }
         let action = autoSwitch.handle(key)
         if case .rewrite = action { Log.shared.info(key == .flip ? "[Stats] flip" : "[Stats] auto") }
-        if key == .flip, action == .consume { Log.shared.info("[Stats] flip-none") }
+        if key == .flip, action == .consume {
+            Log.shared.info("[Stats] flip-none")
+            let client = (sender as? IMKTextInput)?.bundleIdentifier() ?? "nil"
+            let ago = Int(Date().timeIntervalSince(lastClear.time) * 1000)
+            Log.shared.info("[AutoSwitch] flip-none client=\(client) cleared=\(lastClear.reason) \(ago)ms ago chars=\(lastClear.characters)")
+        }
+        switch key {
+        case .character: lastClear.characters += 1
+        case .reset: noteClear("reset key=\(event.keyCode)")
+        case .enter, .tab, .move: noteClear("boundary key=\(event.keyCode)")
+        default: break
+        }
         if case .character = key {} else {
             Log.shared.debug("[AutoSwitch] key=\(event.keyCode) repeat=\(event.isARepeat) token=\(autoSwitch.token.count)")
         }
