@@ -208,6 +208,12 @@ final class PreviewPanel {
             hide()
             return
         }
+        // Firefox의 Google Docs는 숨은 입력 칸의 자리를 알려 줘, 화면 밖 좌표가 온다
+        guard NSScreen.screens.contains(where: { $0.frame.intersects(caret) }) else {
+            Log.shared.debug("[Preview] 커서 위치가 화면 밖: \(caret)")
+            hide()
+            return
+        }
         pending?.cancel()
         pending = nil
         guard panel.isVisible else {

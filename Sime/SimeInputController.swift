@@ -565,6 +565,10 @@ open class SimeInputController: IMKInputController {
             Log.shared.debug("[AutoSwitch] tail=unknown selection")
             return nil
         }
+        if AutoSwitchSession.isRelayField(cursor: selection.location, requested: length) {
+            Log.shared.debug("[AutoSwitch] tail=unknown relay")
+            return nil
+        }
         let start = max(0, selection.location - length)
         let range = NSRange(location: start, length: selection.location - start)
         guard range.length > 0, let text = client.attributedSubstring(from: range)?.string,

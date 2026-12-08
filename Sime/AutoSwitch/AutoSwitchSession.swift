@@ -267,8 +267,15 @@ final class AutoSwitchSession {
         }
     }
 
-    /// 앱이 알려 준 커서 앞 글이 문서가 아니라 자리 표시 문자뿐인지. Google Docs는 숨은 입력 칸에 폭 없는 공백
-    /// 하나만 두고 친 글자를 바로 가져가, 늘 그 한 글자를 알려 준다. 이 글로는 친 키가 들어갔는지 알 수 없다.
+    /// 앱의 입력 칸이 글을 쌓지 않는 중계 칸인지. Google Docs는 숨은 칸으로 키를 받아 친 글자를 바로 가져가고,
+    /// 칸에는 한 글자만 남긴다(Chrome은 방금 친 글자, Firefox는 폭 없는 공백). 두 글자 넘게 물었는데 커서가
+    /// 칸의 1번 자리 이하면 그 칸의 글로는 친 키가 들어갔는지 알 수 없다.
+    static func isRelayField(cursor location: Int, requested length: Int) -> Bool {
+        location <= 1 && length >= 2
+    }
+
+    /// 앱이 알려 준 커서 앞 글이 문서가 아니라 자리 표시 문자뿐인지(Firefox의 Google Docs). 한 글자 단어처럼
+    /// 중계 칸으로 가르지 못할 때를 막는다.
     static func isPlaceholder(_ tail: String) -> Bool {
         !tail.isEmpty && tail.unicodeScalars.allSatisfy { $0 == "\u{200B}" || $0 == "\u{FEFF}" }
     }
