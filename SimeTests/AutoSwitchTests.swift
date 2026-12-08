@@ -33,8 +33,7 @@ final class AutoSwitchDetectorTests: XCTestCase {
 
     func testWordsOverlappingCommonKoreanAreKorean() {
         let korean = ["rm": "그", "to": "새", "so": "내", "go": "해", "god": "행", "dir": "약", "cmd": "층", "cls": "친",
-                      "did": "양", "cp": "체", "du": "여", "gh": "호", "sh": "노", "dd": "ㅇㅇ", "cc": "ㅊㅊ", "fd": "ㄹㅇ",
-                      "wn": "주", "dl": "이"]
+                      "did": "양", "cp": "체", "du": "여", "gh": "호", "sh": "노", "wn": "주", "dl": "이"]
         for (keys, hangul) in korean {
             XCTAssertEqual(verdict(keys), .korean(hangul), keys)
         }
@@ -54,7 +53,8 @@ final class AutoSwitchDetectorTests: XCTestCase {
         XCTAssertEqual(verdict("don't"), .english)
     }
 
-    func testJamoExpressions() {
+    func testJamoExpressionsStayEnglishButFlip() {
+        // 자모만으로 된 표현은 같은 키를 되풀이하는 명령(zz, dd, gg)과 겹쳐 영문으로 두고, 바꾸기 키의 첫 후보로 둔다
         let expected = [
             "zzz": "ㅋㅋㅋ", "zzzzzzzzzzzzzzzzzzzz": "ㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋ",
             "gg": "ㅎㅎ", "dd": "ㅇㅇ", "qq": "ㅂㅂ", "ee": "ㄷㄷ", "rr": "ㄱㄱ", "ss": "ㄴㄴ",
@@ -62,7 +62,8 @@ final class AutoSwitchDetectorTests: XCTestCase {
             "n.n": "ㅜ.ㅜ", "zzgg": "ㅋㅋㅎㅎ",
         ]
         for (keys, jamo) in expected {
-            XCTAssertEqual(verdict(keys), .korean(jamo), keys)
+            XCTAssertEqual(verdict(keys), .english, keys)
+            XCTAssertEqual(detector.flipOrder(core: keys).first.map { $0.render(ParsedToken(keys)) }, jamo, keys)
         }
     }
 
