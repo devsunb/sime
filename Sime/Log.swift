@@ -83,12 +83,13 @@ final class Log: NSObject {
                 }
             }
 
-            do {
-                fileHandle = try FileHandle(forWritingTo: logFile)
-                fileHandle?.seekToEndOfFile()
-            } catch {
-                NSLog("[Sime] Failed to open log file: \(error.localizedDescription)")
+            // O_APPEND로 열어, 사람이 로그 줄을 지워 파일이 줄어도 늘 끝에 쓴다(빈 바이트 구멍이 생기지 않게)
+            let fd = open(logFile.path, O_WRONLY | O_APPEND)
+            guard fd >= 0 else {
+                NSLog("[Sime] Failed to open log file: \(String(cString: strerror(errno)))")
+                return
             }
+            fileHandle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         }
     }
 
