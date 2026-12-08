@@ -262,6 +262,7 @@ final class AutoSwitchSession {
             break
         }
         if keep < chars.count {
+            Log.shared.info("[Stats] trim")
             Log.shared.debug("[AutoSwitch] 앱 글에 없는 앞 키 \(chars.count - keep)개를 버림 tail=\(tail.debugDescription)")
             token = String(chars[(chars.count - keep)...])
         }
@@ -319,6 +320,7 @@ final class AutoSwitchSession {
         let current = committed.verdict.render(committed.token)
         // 앱 글이 그 단어로 끝나지 않으면(커서를 옮겼거나 앱이 글을 바꿨으면) 건드리지 않는다
         if let tail, !Self.ends(tail, with: current, spaced: committed.spaced) {
+            Log.shared.info("[Stats] flip-missing")
             Log.shared.debug("[AutoSwitch] last word not in app text: tail=\(tail.debugDescription) expected=\((current + suffix).debugDescription)")
             last = nil
             return nil
