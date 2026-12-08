@@ -124,7 +124,7 @@ nav code, .keys, .doc, .cycle code { font-family: ui-monospace, SFMono-Regular, 
    ]
   }
  ],
- "revision": "4696d3b",
+ "revision": "1ecc8b1",
  "scenes": [
   {
    "id": "auto",
@@ -721,7 +721,8 @@ nav code, .keys, .doc, .cycle code { font-family: ui-monospace, SFMono-Regular, 
     "z",
     "z",
     "z",
-    "␣"
+    "␣",
+    "⇄"
    ],
    "steps": [
     {
@@ -732,19 +733,22 @@ nav code, .keys, .doc, .cycle code { font-family: ui-monospace, SFMono-Regular, 
     {
      "action": "pass",
      "doc": "zz",
-     "key": "z",
-     "preview": "ㅋㅋ"
+     "key": "z"
     },
     {
      "action": "pass",
      "doc": "zzz",
-     "key": "z",
-     "preview": "ㅋㅋㅋ"
+     "key": "z"
     },
     {
-     "action": "rewrite:3:ㅋㅋㅋ ",
-     "doc": "ㅋㅋㅋ ",
+     "action": "pass",
+     "doc": "zzz ",
      "key": "␣"
+    },
+    {
+     "action": "rewrite:4:ㅋㅋㅋ ",
+     "doc": "ㅋㅋㅋ ",
+     "key": "⇄"
     }
    ]
   },
@@ -1105,7 +1109,7 @@ const info = {
   identifier: ['글자와 숫자로 된 이름 뒤에는 조사만 바꾼다', 'md5sum, k8s처럼 조사가 아니면 그대로 둔다.'],
   path: ['글자 사이에 기호가 낀 꼴은 영문으로 두고, 바꾸기 키로 덩이마다 바꾼다', '경로와 URL을 자동으로 바꾸지 않으려는 것이다.'],
   punct: ['앞뒤 괄호와 문장부호는 떼고 본다', '본문만 판정하고 괄호와 물음표는 그대로 둔다.'],
-  jamo: ['자모 표현은 한글이다', 'ㅋㅋ, ㅎㅎ, ㅠㅠ, ㅇㅇ 같은 표현을 따로 안다.'],
+  jamo: ['자모 표현은 바꾸기 키로 바꾼다', 'ㅋㅋ, ㅇㅇ처럼 자모만 있는 표현은 같은 키를 되풀이하는 명령(zz, dd)과 겹쳐 영문으로 두고, 바꾸기 키의 첫 후보로 둔다.'],
   glued: ['띄우지 않고 붙여 친 영어 낱말과 한글 낱말은 바꾸기 키로 바꾼다', '자동으로는 영문으로 두고, 바꾸기 키 한 번에 HTTP요청이 된다.'],
   split: ['치는 중에 단어를 끊으려면 친 그대로가 나올 때까지 바꾸기 키를 누르고 이어 친다', '바꾸기 키 뒤에 친 글자는 새 단어다.'],
   backspace: ['Backspace로 고친 키도 따라간다', 'Sime는 친 키에서도 하나를 지우고 다시 판정한다.'],
