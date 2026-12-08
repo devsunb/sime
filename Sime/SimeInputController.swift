@@ -104,10 +104,16 @@ open class SimeInputController: IMKInputController {
         dropRegistered = true
         let status = notify_register_dispatch(dropNotification, &dropToken, .main) { _ in
             guard let controller = SimeInputController.activeController else { return }
+            let pending = controller.autoSwitch.token.count
             controller.autoSwitch.handle(.reset)
             controller.noteClear("drop")
             controller.previewPanel.hide()
             Log.shared.debug("[AutoSwitch] drop by notification")
+            // 친 글자를 버린 알림만 세어, 변환이 멈출 때 알림이 단어를 지웠는지 디버그 없이 가른다
+            if pending > 0 {
+                let client = controller.client()?.bundleIdentifier() ?? "nil"
+                Log.shared.info("[AutoSwitch] drop discarded chars=\(pending) client=\(client)")
+            }
         }
         if status != 0 { Log.shared.error("[AutoSwitch] drop notification register failed: \(status)") }
         let holdStatus = notify_register_dispatch(holdNotification, &holdToken, .main) { _ in
