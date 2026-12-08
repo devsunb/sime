@@ -545,6 +545,15 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(space(), .rewrite(delete: 2, insert: "이 ", then: nil))
     }
 
+    func testPlaceholderTailIsNotDocumentText() {
+        // Google Docs의 숨은 입력 칸은 폭 없는 공백 하나만 알려 준다. 그 글로 친 키를 버리지 않는다.
+        XCTAssertTrue(AutoSwitchSession.isPlaceholder("\u{200B}"))
+        XCTAssertTrue(AutoSwitchSession.isPlaceholder("\u{FEFF}\u{200B}"))
+        XCTAssertFalse(AutoSwitchSession.isPlaceholder(""))
+        XCTAssertFalse(AutoSwitchSession.isPlaceholder("\u{200B}a"))
+        XCTAssertFalse(AutoSwitchSession.isPlaceholder("dkssud"))
+    }
+
     func testEspansoTriggerStaysEnglish() {
         type(";go")
         XCTAssertEqual(space(), .pass)
