@@ -262,9 +262,15 @@ final class AutoSwitchSession {
             break
         }
         if keep < chars.count {
-            Log.shared.debug("[AutoSwitch] 앱 글에 없는 앞 키 \(chars.count - keep)개를 버림")
+            Log.shared.debug("[AutoSwitch] 앱 글에 없는 앞 키 \(chars.count - keep)개를 버림 tail=\(tail.debugDescription)")
             token = String(chars[(chars.count - keep)...])
         }
+    }
+
+    /// 앱이 알려 준 커서 앞 글이 문서가 아니라 자리 표시 문자뿐인지. Google Docs는 숨은 입력 칸에 폭 없는 공백
+    /// 하나만 두고 친 글자를 바로 가져가, 늘 그 한 글자를 알려 준다. 이 글로는 친 키가 들어갔는지 알 수 없다.
+    static func isPlaceholder(_ tail: String) -> Bool {
+        !tail.isEmpty && tail.unicodeScalars.allSatisfy { $0 == "\u{200B}" || $0 == "\u{FEFF}" }
     }
 
     /// 쌓인 단어 가운데 앱 글에 들어간 뒷부분. 마지막 글자는 아직 들어가지 않았을 수 있다.
