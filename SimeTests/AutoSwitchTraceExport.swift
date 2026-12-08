@@ -31,7 +31,7 @@ final class AutoSwitchTraceExport: XCTestCase {
     static let scenes: [(String, String)] = [
         ("auto", "dkssud␣"), ("english", "hello␣"), ("particle", "Emacsdpaks␣"), ("ambiguous", "rk␣⇄"),
         ("flipTyping", "rhks⇄⇄␣"), ("enter", "dkssud⏎"), ("number", "3ro␣"), ("symbol", "+enqjftlr␣"),
-        ("identifier", "F19rk␣"), ("path", "gks/dud␣⇄"), ("punct", "(anjdi?)␣"), ("jamo", "zzz␣"),
+        ("identifier", "F19rk␣"), ("path", "gks/dud␣⇄"), ("punct", "(anjdi?)␣"), ("jamo", "zzz␣⇄"),
         ("glued", "HTTPdycjd␣⇄"), ("split", "Sime⇄⇄dlqfurrl␣"), ("backspace", "dkssuf⌫d␣"), ("overlap", "dl␣qkdtlr␣rm␣⇄"),
     ]
 
