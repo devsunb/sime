@@ -91,6 +91,18 @@ final class AutoSwitchDetectorTests: XCTestCase {
         XCTAssertEqual(verdict("GitHub"), .english)
     }
 
+    func testFlipPutsWholeKoreanBeforeTypedAfterParticleSplit() {
+        func order(_ keys: String) -> [String] {
+            detector.flipOrder(core: keys).map { $0.render(ParsedToken(keys)) }
+        }
+        XCTAssertEqual(verdict("gownaus"), .korean("면", keep: 4))
+        XCTAssertEqual(order("gownaus"), ["gown면", "해주면", "gownaus"])
+        XCTAssertEqual(Array(order("gitdms").prefix(3)), ["git은", "햣은", "gitdms"])
+        // 통째로 읽히지 않으면 그대로 친 그대로가 둘째다
+        XCTAssertEqual(Array(order("PRdmf").prefix(2)), ["PR을", "PRdmf"])
+        XCTAssertEqual(Array(order("rhks").prefix(2)), ["관", "rhks"])
+    }
+
     func testShiftPressedEarlyInsideWord() {
         XCTAssertEqual(verdict("dLT"), .korean("있"))
         XCTAssertEqual(verdict("dLTek"), .korean("있다"))
@@ -275,6 +287,12 @@ final class AutoSwitchSessionTests: XCTestCase {
         type("dkssud")
         _ = session.handle(.enter([]))
         XCTAssertEqual(session.handle(.flip), .consume)
+    }
+
+    func testFlipAfterParticleSplitGivesWholeKorean() {
+        type("gownaus")
+        XCTAssertEqual(space(), .rewrite(delete: 3, insert: "면 ", then: nil))
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 6, insert: "해주면 ", then: nil))
     }
 
     func testFlippedWordThenTyping() {

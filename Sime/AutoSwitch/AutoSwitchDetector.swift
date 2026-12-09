@@ -415,13 +415,27 @@ final class AutoSwitchDetector {
     /// 바꾸기 키의 차례. 한 번 누르면 가장 그럴듯한 한글이다. 한글로 바꾸는 단어는 두 번이면 친 그대로(영문),
     /// 그 뒤로 나머지 후보다. 영문으로 남는 단어는 한글 후보를 모두 돈 뒤 친 그대로로 돌아온다.
     /// 한글로 읽을 수 없으면 영문 하나뿐이다.
+    /// 영어+조사로 나눈 단어가 통째로도 한글로 읽히면(gownaus -> gown면, 해주면) 통째 한글을 친 그대로보다 앞에 둔다.
+    /// 나눈 판정이 틀렸을 때 바라는 것은 대개 통째 한글이고, 친 그대로(gownaus)는 영어가 아니기 때문이다.
     func flipOrder(core: String) -> [TokenVerdict] {
         let list = candidates(core: core)
         let auto = verdict(core: core)
-        if auto.language == .korean { return Self.uniqueByText([auto, .english] + list, core: core) }
+        if auto.language == .korean {
+            var head = [auto]
+            if auto.keep > 0, let whole = wholeKorean(core) { head.append(whole) }
+            return Self.uniqueByText(head + [.english] + list, core: core)
+        }
         let korean = list.filter { $0.language == .korean }
         guard !korean.isEmpty else { return [.english] }
         return Self.uniqueByText(korean + [.english], core: core)
+    }
+
+    /// 글자만으로 된 단어를 통째로 조합해 낱자모 없이 읽히면 그 한글
+    private func wholeKorean(_ typed: String) -> TokenVerdict? {
+        let core = Self.undoShiftRollover(typed)
+        guard core.allSatisfy({ $0.isASCII && $0.isLetter }), StrictDubeol.isComplete(core),
+              let composed = composer.compose(core), composed.clean else { return nil }
+        return .korean(composed.text)
     }
 
     /// 자동 판정에서 앞부분으로 떼어 둘 기호. 경로와 옵션(~/, ./, -, --), 셸 변수($), 대입(=)은 영문으로 둔다.
