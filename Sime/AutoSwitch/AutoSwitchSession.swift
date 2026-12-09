@@ -109,6 +109,8 @@ final class AutoSwitchSession {
     private var lastShiftedCharacterTime: TimeInterval?
     /// Shift+Space를 바꾸기로 쓸지. 끄면 Shift+Space는 그냥 Space다.
     var shiftSpaceFlips = true
+    /// 영어+조사로 나눈 단어를 바꾸기로 통째 한글로 고치고 그대로 넘어가면 그 키열을 받는다(learned.txt에 적는다).
+    var learnKorean: ((String) -> Void)?
     /// 경계 키를 넘기기 전에 컨트롤러가 넣는 커서 앞 글(tailLength 글자). 앱이 알려 주지 않으면 nil이고,
     /// 그때는 친 키가 모두 앱 글에 들어갔다고 본다. 키 하나를 판정하는 동안만 쓰고 비운다.
     var documentTail: String?
@@ -165,6 +167,7 @@ final class AutoSwitchSession {
         documentTail = nil
         switch key {
         case let .character(ch, shift, time):
+            settle()
             token.append(ch)
             last = nil
             lastShiftedCharacterTime = shift ? time : nil
@@ -187,14 +190,17 @@ final class AutoSwitchSession {
             reset()
             return .pass
         case let .enter(modifiers):
+            settle()
             let action = commit(.enter(modifiers), cycle: false)
             last = nil
             return action
         case let .tab(modifiers):
+            settle()
             let action = commit(.tab(modifiers), cycle: false)
             last = nil
             return action
         case let .move(keyCode, modifiers):
+            settle()
             let action = commit(.move(keyCode, modifiers), cycle: false)
             reset()
             return action
@@ -206,11 +212,29 @@ final class AutoSwitchSession {
         case let .space(shift, time):
             let rollover = lastShiftedCharacterTime.map { time - $0 < Self.shiftRolloverInterval } ?? false
             lastShiftedCharacterTime = nil
-            guard shift, shiftSpaceFlips, !rollover else { return commit(.space, cycle: false) }
-            if !token.isEmpty { return commit(.space, cycle: true) }
+            guard shift, shiftSpaceFlips, !rollover else {
+                settle()
+                return commit(.space, cycle: false)
+            }
+            if !token.isEmpty {
+                settle()
+                return commit(.space, cycle: true)
+            }
             if let last { return cycle(last) }
             return .pass
         }
+    }
+
+    /// 바로 앞 단어를 두고 다음으로 넘어갈 때 부른다. 영어+조사 판정을 통째 한글로 고친 채 두었으면 배운다.
+    /// Backspace로 지우거나 reset으로 잊은 단어는 배우지 않는다.
+    private func settle() {
+        guard let last, let learnKorean else { return }
+        let verdict = last.verdict
+        guard verdict.language == .korean, verdict.keep == 0 else { return }
+        let core = last.token.core
+        let auto = detector.verdict(core: core)
+        guard auto.language == .korean, auto.keep > 0, auto != verdict else { return }
+        learnKorean(core)
     }
 
     private func commit(_ boundary: Boundary, cycle: Bool) -> SessionAction {

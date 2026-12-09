@@ -153,6 +153,8 @@ struct AutoSwitchLists {
     var particleKeys: Set<String>
     var userEnglish: Set<String> = []
     var userKorean: Set<String> = []
+    /// 조사로 나누지 않을 영어 앞부분(korean.txt의 gown*). splitBlock과 같은 일을 사람이 정한다.
+    var userSplitBlock: Set<String> = []
 
     static func words(_ literal: String) -> Set<String> {
         Set(literal.split(separator: "\n").map(String.init).filter { !$0.isEmpty })
@@ -169,15 +171,18 @@ struct AutoSwitchLists {
     static func current(_ files: UserWordFiles = .shared) -> AutoSwitchLists {
         var lists = builtin
         lists.userEnglish = files.english
-        lists.userKorean = files.korean
+        lists.userKorean = files.korean.union(files.learned)
+        lists.userSplitBlock = files.koreanPrefixes
         return lists
     }
 }
 
 // MARK: - UserWordFiles
 
-/// 사람이 고치는 단어 목록 파일(~/.config/sime/english.txt, korean.txt). 한 줄에 하나, #으로 시작하는 줄과
-/// 빈 줄은 건너뛴다. english.txt의 단어는 늘 영문으로 두고, korean.txt의 키열은 늘 한글로 바꾼다.
+/// 사람이 고치는 단어 목록 파일(~/.config/sime/english.txt, korean.txt)과 Sime가 쓰는 학습 파일(learned.txt).
+/// 한 줄에 하나, #으로 시작하는 줄과 빈 줄은 건너뛴다. english.txt의 단어는 늘 영문으로 두고, korean.txt의
+/// 키열은 늘 한글로 바꾼다. korean.txt에서 *로 끝나는 줄(gown*)은 그 앞부분 뒤에 조사가 와도 영어+조사로 나누지
+/// 않는다는 뜻이다. glob처럼 "이 앞부분 뒤에 무엇이든"으로 읽히는 표기를 따랐다. learned.txt는 korean.txt처럼 읽는다.
 /// 파일을 고치면 입력기를 다시 빌드하거나 띄우지 않아도 다음 단어 경계에서 다시 읽는다.
 final class UserWordFiles {
     static let shared = UserWordFiles(
@@ -186,6 +191,8 @@ final class UserWordFiles {
     let directory: URL
     private(set) var english: Set<String> = []
     private(set) var korean: Set<String> = []
+    private(set) var koreanPrefixes: Set<String> = []
+    private(set) var learned: Set<String> = []
     private var stamps: [String: Date] = [:]
     private var lastCheck = Date.distantPast
     /// 단어 경계마다 파일 시각을 보지 않도록 이 간격 안의 확인은 건너뛴다.
@@ -201,7 +208,7 @@ final class UserWordFiles {
     func refresh(force: Bool = false, now: Date = Date()) -> Bool {
         guard force || now.timeIntervalSince(lastCheck) >= checkInterval else { return false }
         lastCheck = now
-        let names = ["english.txt", "korean.txt"]
+        let names = ["english.txt", "korean.txt", "learned.txt"]
         var current: [String: Date] = [:]
         for name in names {
             let path = directory.appendingPathComponent(name).resolvingSymlinksInPath().path
@@ -212,8 +219,35 @@ final class UserWordFiles {
         guard force || current != stamps else { return false }
         stamps = current
         english = read("english.txt")
-        korean = read("korean.txt")
-        Log.shared.info("[Words] english=\(english.count) korean=\(korean.count) from \(directory.path)")
+        let koreanLines = read("korean.txt")
+        korean = koreanLines.filter { !$0.hasSuffix("*") }
+        koreanPrefixes = Set(koreanLines.filter { $0.hasSuffix("*") && $0.count > 1 }.map { String($0.dropLast()) })
+        learned = read("learned.txt")
+        Log.shared.info("[Words] english=\(english.count) korean=\(korean.count) prefixes=\(koreanPrefixes.count) learned=\(learned.count) from \(directory.path)")
+        return true
+    }
+
+    static let learnedHeader = "# Sime가 바꾸기 키로 고친 단어를 적는 파일이다. korean.txt처럼 늘 한글로 바꾼다. 줄을 지우면 잊는다.\n"
+
+    /// 바꾸기 키로 고친 키열을 learned.txt 끝에 적는다. 이미 있으면 false다.
+    @discardableResult
+    func learn(_ keys: String) -> Bool {
+        guard !keys.isEmpty, !korean.contains(keys), !learned.contains(keys) else { return false }
+        let url = directory.appendingPathComponent("learned.txt")
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            if !FileManager.default.fileExists(atPath: url.path) {
+                try Self.learnedHeader.write(to: url, atomically: true, encoding: .utf8)
+            }
+            let handle = try FileHandle(forWritingTo: url)
+            defer { try? handle.close() }
+            try handle.seekToEnd()
+            try handle.write(contentsOf: Data((keys + "\n").utf8))
+        } catch {
+            Log.shared.error("[Words] \(url.path) 쓰기 실패: \(error.localizedDescription)")
+            return false
+        }
+        learned.insert(keys)
         return true
     }
 
@@ -579,7 +613,9 @@ final class AutoSwitchDetector {
 
     private func isSplitPrefix(_ prefix: String, wholeIsClean: Bool) -> Bool {
         let lower = prefix.lowercased()
-        if lists.splitBlock.contains(lower) { return false }
+        if lists.splitBlock.contains(lower) || lists.userSplitBlock.contains(lower) || lists.userSplitBlock.contains(prefix) {
+            return false
+        }
         if Self.isConventionalCase(prefix), prefix.count >= 3,
            lists.english.contains(lower) || lists.userEnglish.contains(lower) {
             return true

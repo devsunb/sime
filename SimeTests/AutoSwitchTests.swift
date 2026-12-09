@@ -103,6 +103,14 @@ final class AutoSwitchDetectorTests: XCTestCase {
         XCTAssertEqual(Array(order("rhks").prefix(2)), ["관", "rhks"])
     }
 
+    func testUserSplitBlockKeepsWholeKorean() {
+        XCTAssertEqual(verdict("gownaus"), .korean("면", keep: 4))
+        detector.lists.userSplitBlock = ["gown"]
+        XCTAssertEqual(verdict("gownaus"), .korean("해주면"))
+        XCTAssertEqual(verdict("gownrh"), .korean("해주고"))
+        XCTAssertEqual(verdict("gitdms"), .korean("은", keep: 3))
+    }
+
     func testShiftPressedEarlyInsideWord() {
         XCTAssertEqual(verdict("dLT"), .korean("있"))
         XCTAssertEqual(verdict("dLTek"), .korean("있다"))
@@ -295,6 +303,36 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(session.handle(.flip), .rewrite(delete: 6, insert: "해주면 ", then: nil))
     }
 
+    func testLearnsWholeKoreanChosenAfterParticleSplit() {
+        var learned: [String] = []
+        session.learnKorean = { learned.append($0) }
+        type("gownaus")
+        _ = space()
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 6, insert: "해주면 ", then: nil))
+        XCTAssertEqual(learned, [], "더 돌릴 수 있으니 다음으로 넘어갈 때 배운다")
+        type("w")
+        XCTAssertEqual(learned, ["gownaus"])
+
+        // 친 그대로까지 돌린 단어, 고치지 않은 단어, 지운 단어는 배우지 않는다
+        learned = []
+        session.reset()
+        type("gownaus")
+        _ = space()
+        _ = session.handle(.flip)
+        _ = session.handle(.flip)
+        type("w")
+        type("gownaus")
+        _ = space(at: 11)
+        type("w")
+        session.reset()
+        type("gownaus")
+        _ = space(at: 12)
+        _ = session.handle(.flip)
+        _ = session.handle(.backspace)
+        type("w")
+        XCTAssertEqual(learned, [])
+    }
+
     func testFlippedWordThenTyping() {
         // 바꾼 단어 뒤에 붙여 친 글자는 새 단어다
         type("1")
@@ -431,6 +469,28 @@ final class AutoSwitchSessionTests: XCTestCase {
         let detector = AutoSwitchDetector(lists: AutoSwitchLists.current(files))
         XCTAssertEqual(detector.verdict(core: "corfu"), .english)
         XCTAssertEqual(AutoSwitchDetector(lists: .builtin).verdict(core: "corfu").language, .korean)
+    }
+
+    func testKoreanFilePrefixesAndLearnedFile() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("sime-words-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try "gown*\nthe\n*\n".write(to: dir.appendingPathComponent("korean.txt"), atomically: true, encoding: .utf8)
+        let files = UserWordFiles(directory: dir)
+        XCTAssertEqual(files.korean, ["the"])
+        XCTAssertEqual(files.koreanPrefixes, ["gown"])
+
+        XCTAssertTrue(files.learn("dlTek"))
+        XCTAssertFalse(files.learn("dlTek"), "이미 배운 키열은 다시 적지 않는다")
+        XCTAssertFalse(files.learn("the"), "korean.txt에 있는 키열은 적지 않는다")
+        let text = try String(contentsOf: dir.appendingPathComponent("learned.txt"), encoding: .utf8)
+        XCTAssertEqual(text, UserWordFiles.learnedHeader + "dlTek\n")
+        XCTAssertTrue(files.refresh(force: true))
+        XCTAssertEqual(files.learned, ["dlTek"])
+
+        let lists = AutoSwitchLists.current(files)
+        XCTAssertEqual(lists.userKorean, ["the", "dlTek"])
+        XCTAssertEqual(lists.userSplitBlock, ["gown"])
     }
 
     func testDigitsWithParticle() {
