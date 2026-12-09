@@ -105,7 +105,9 @@ final class AutoSwitchDetectorTests: XCTestCase {
 
     func testUserSplitBlockKeepsWholeKorean() {
         XCTAssertEqual(verdict("gownaus"), .korean("면", keep: 4))
+        XCTAssertEqual(verdict("gown"), .english)
         detector.lists.userSplitBlock = ["gown"]
+        XCTAssertEqual(verdict("gown"), .korean("해주"))
         XCTAssertEqual(verdict("gownaus"), .korean("해주면"))
         XCTAssertEqual(verdict("gownrh"), .korean("해주고"))
         XCTAssertEqual(verdict("gitdms"), .korean("은", keep: 3))

@@ -181,8 +181,8 @@ struct AutoSwitchLists {
 
 /// 사람이 고치는 단어 목록 파일(~/.config/sime/english.txt, korean.txt)과 Sime가 쓰는 학습 파일(learned.txt).
 /// 한 줄에 하나, #으로 시작하는 줄과 빈 줄은 건너뛴다. english.txt의 단어는 늘 영문으로 두고, korean.txt의
-/// 키열은 늘 한글로 바꾼다. korean.txt에서 *로 끝나는 줄(gown*)은 그 앞부분 뒤에 조사가 와도 영어+조사로 나누지
-/// 않는다는 뜻이다. glob처럼 "이 앞부분 뒤에 무엇이든"으로 읽히는 표기를 따랐다. learned.txt는 korean.txt처럼 읽는다.
+/// 키열은 늘 한글로 바꾼다. korean.txt에서 *로 끝나는 줄(gown*)은 그 앞부분을 한글로 보고, 뒤에 조사가 와도
+/// 영어+조사로 나누지 않는다는 뜻이다. glob처럼 "이 앞부분 뒤에 무엇이든(없어도 된다)"으로 읽히는 표기를 따랐다. learned.txt는 korean.txt처럼 읽는다.
 /// 파일을 고치면 입력기를 다시 빌드하거나 띄우지 않아도 다음 단어 경계에서 다시 읽는다.
 final class UserWordFiles {
     static let shared = UserWordFiles(
@@ -368,6 +368,10 @@ final class AutoSwitchDetector {
         if lists.userEnglish.contains(core) || lists.userEnglish.contains(lower) { return .english }
         guard let composed = composer.compose(core) else { return .english }
         if lists.userKorean.contains(core) || lists.userKorean.contains(lower) { return .korean(composed.text) }
+        // korean.txt의 gown*은 glob처럼 gown 자체도 덮는다
+        if lists.userSplitBlock.contains(core) || lists.userSplitBlock.contains(lower), composed.clean {
+            return .korean(composed.text)
+        }
         if Self.hasForeignUppercase(core) {
             return split(core, wholeIsClean: false) ?? .english
         }
