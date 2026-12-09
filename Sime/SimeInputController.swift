@@ -477,6 +477,11 @@ open class SimeInputController: IMKInputController {
         let client = sender as? IMKTextInput
         UserWordFiles.shared.refresh(force: true)
         autoSwitch.detector.lists = AutoSwitchLists.current()
+        autoSwitch.learnKorean = { [weak self] keys in
+            guard UserWordFiles.shared.learn(keys) else { return }
+            Log.shared.info("[Stats] learn")
+            self?.autoSwitch.detector.lists = AutoSwitchLists.current()
+        }
         autoSwitch.reset()
         let bundle = client?.bundleIdentifier()
         autoSwitch.holdsFirstWord = bundle.map(OptHandler.shared.firstWordEnglishApps.contains) ?? false
