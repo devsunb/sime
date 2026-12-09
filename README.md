@@ -173,6 +173,15 @@ corfu
 vertico
 ```
 
+`korean.txt`에서 `*`로 끝나는 줄은 그 앞부분 뒤에 조사가 와도 영어+조사로 나누지 않음. `gown*` 한 줄이면 `gownaus`(해주면), `gownrh`(해주고)가 `gown면`, `gown고`가 되지 않음.
+
+```text
+# ~/.config/sime/korean.txt
+gown*
+```
+
+영어+조사로 나뉜 단어를 바꾸기 키로 통째 한글로 고치고 그대로 다음 단어로 넘어가면, Sime가 그 키열을 `~/.config/sime/learned.txt`에 적고 다음부터 한글로 바꿈. 줄을 지우면 잊음. 고친 단어의 키열만 적고, 한글을 영문으로 되돌린 것은 배우지 않음(셸에서는 영어, 대화에서는 한글인 단어가 많음).
+
 #### 영어 단어 목록
 
 기본 영어 목록(`Sime/AutoSwitch/EnglishWordList.swift`)은 `scripts/gen-english-words.py`로 만든 생성물이라 직접 고치지 않음.
