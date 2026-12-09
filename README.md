@@ -173,7 +173,7 @@ corfu
 vertico
 ```
 
-`korean.txt`에서 `*`로 끝나는 줄은 그 앞부분 뒤에 조사가 와도 영어+조사로 나누지 않음. `gown*` 한 줄이면 `gownaus`(해주면), `gownrh`(해주고)가 `gown면`, `gown고`가 되지 않음.
+`korean.txt`에서 `*`로 끝나는 줄은 그 앞부분을 한글로 보고, 뒤에 조사가 와도 영어+조사로 나누지 않음. `gown*` 한 줄이면 `gown`(해주), `gownaus`(해주면), `gownrh`(해주고)가 모두 한글이 됨.
 
 ```text
 # ~/.config/sime/korean.txt
