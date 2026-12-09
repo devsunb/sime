@@ -285,8 +285,9 @@ final class AutoSwitchDetector {
         word.contains { $0.isUppercase && !shiftedKoreanKeys.contains($0) }
     }
 
-    /// Shift를 늦게 떼서 Shift 자리(QWERTOP) 다음 키까지 대문자가 된 것을 소문자로 되돌린다(TKfkd -> Tkfkd).
-    /// Shift가 자모를 바꾸지 않는 키만 되돌린다.
+    /// Shift를 늦게 떼서 Shift 자리(QWERTOP) 다음 키까지 대문자가 된 것(TKfkd -> Tkfkd)과, 일찍 눌러 그 앞 키까지
+    /// 대문자가 된 것(dLT -> dlT)을 소문자로 되돌린다. Shift가 자모를 바꾸지 않는 키만 되돌린다.
+    /// 일찍 누른 것은 소문자 뒤에서 두 글자만 대문자일 때만 본다. 단어 첫 대문자(APi)와 약어(HTTP)는 영어 표시라 두기 때문이다.
     static func undoShiftRollover(_ keys: String) -> String {
         // 세 글자 이상 모두 대문자면 영어 약어로 본다(TODO, TLS)
         if keys.count >= 3, keys == keys.uppercased() { return keys }
@@ -302,6 +303,11 @@ final class AutoSwitchDetector {
             } else {
                 carrying = false
             }
+        }
+        for i in chars.indices.dropFirst() where i + 1 < chars.count {
+            guard chars[i - 1].isLowercase, chars[i].isUppercase, !shiftedKoreanKeys.contains(chars[i]),
+                  shiftedKoreanKeys.contains(chars[i + 1]), i + 2 == chars.count || chars[i + 2].isLowercase else { continue }
+            chars[i] = Character(chars[i].lowercased())
         }
         return String(chars)
     }

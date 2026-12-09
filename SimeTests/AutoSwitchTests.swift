@@ -91,6 +91,16 @@ final class AutoSwitchDetectorTests: XCTestCase {
         XCTAssertEqual(verdict("GitHub"), .english)
     }
 
+    func testShiftPressedEarlyInsideWord() {
+        XCTAssertEqual(verdict("dLT"), .korean("있"))
+        XCTAssertEqual(verdict("dLTek"), .korean("있다"))
+        XCTAssertEqual(verdict("dLTDj"), .korean("있어"))
+        XCTAssertEqual(verdict("APIfmf"), .korean("를", keep: 3))
+        XCTAssertEqual(verdict("HTTPdycjd"), .english)
+        XCTAssertEqual(verdict("NeXT"), .english)
+        XCTAssertEqual(verdict("LTe"), .english)
+    }
+
     func testJamoRunBesideKorean() {
         XCTAssertEqual(verdict("whgekzzz"), .korean("좋다ㅋㅋㅋ"))
         XCTAssertEqual(verdict("zzwlsWk"), .korean("ㅋㅋ진짜"))
