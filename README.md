@@ -258,7 +258,7 @@ tail -f ~/Library/Logs/Sime.log
 | INFO | 설정 변경, 앱 시작/종료 | O |
 | DEBUG | 키 입력, 조합 상태 등 상세 정보 | X (debug 활성화 시만) |
 
-한영 자동 모드는 자동으로 바꿀 때 `[Stats] auto`, 바꾸기 키로 바꿀 때 `[Stats] flip`, 바꿀 것이 없을 때 `[Stats] flip-none`을 INFO로 남긴다. 앱 글에 없다고 보고 친 키를 버리면 `[Stats] trim`, 바꾸기 키가 앞 단어를 앱 글에서 찾지 못하면 `[Stats] flip-missing`을 남긴다. 친 글은 남기지 않는다. 날짜별로 세려면 `rg -o "^\[[0-9-]+ .*\[Stats\] [a-z-]+" ~/Library/Logs/Sime.log | awk '{print substr($1,2), $NF}' | sort | uniq -c`를 쓴다.
+한영 자동 모드는 자동으로 바꿀 때 `[Stats] auto`, 바꾸기 키로 바꿀 때 `[Stats] flip`, 바꿀 것이 없을 때 `[Stats] flip-none`을 INFO로 남긴다. 앱 글에 없다고 보고 친 키를 버리면 `[Stats] trim`, 바꾸기 키가 앞 단어를 앱 글에서 찾지 못하면 `[Stats] flip-missing`, 바꾸기 키로 고친 단어를 `learned.txt`에 적으면 `[Stats] learn`을 남긴다. 친 글은 남기지 않는다. 날짜별로 세려면 `rg -o "^\[[0-9-]+ .*\[Stats\] [a-z-]+" ~/Library/Logs/Sime.log | awk '{print substr($1,2), $NF}' | sort | uniq -c`를 쓴다.
 
 DEBUG는 친 글자를 그대로 남긴다(`[Automata] preedit`). 진단이 끝나면 끄고, 남기면 안 되는 것을 쳤으면 로그에서 지운다.
 
