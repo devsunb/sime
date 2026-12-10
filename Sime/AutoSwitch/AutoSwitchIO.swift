@@ -65,7 +65,12 @@ final class KeystrokeRewriter {
 
     /// 바꾸는 중이면 이 이벤트를 먹을지(true) 앱에 넘길지(false)를 돌려주고, 바꾸는 중이 아니면 nil을 돌려준다.
     func intercept(_ event: NSEvent) -> Bool? {
-        guard var current = pending else { return nil }
+        guard var current = pending else {
+            // 멈춘 바꾸기의 표시 키가 늦게 와도 앱에 넘기지 않는다. Emacs는 F20을 잘라 내기(clipboard-kill-region)로 쓴다
+            guard event.type == .keyDown, CGKeyCode(event.keyCode) == Self.sentinelKeyCode else { return nil }
+            Log.shared.info("[Stats] late-sentinel")
+            return true
+        }
         guard event.type == .keyDown else {
             Log.shared.error("[AutoSwitch] 바꾸는 중에 \(event.type.rawValue) 이벤트가 들어와 바꾸기를 멈춤")
             abort()
