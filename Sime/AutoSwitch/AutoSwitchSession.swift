@@ -36,7 +36,8 @@ extension SessionKey {
     var isBoundary: Bool {
         switch self {
         case .space, .enter, .tab, .move, .flip: return true
-        case .character, .backspace, .reset: return false
+        case let .character(ch, _, _): return AutoSwitchSession.wordEndCharacters.contains(ch)
+        case .backspace, .reset: return false
         }
     }
 }
@@ -57,8 +58,14 @@ final class AutoSwitchSession {
     /// Shift로 친 글자 바로 뒤의 Shift+Space는 Shift를 늦게 뗀 것으로 본다.
     static let shiftRolloverInterval: TimeInterval = 0.35
 
+    /// 단어를 끝내는 글자. 한국어 글은 괄호를 단어에 붙여 쓰므로(설정(config), (PR)을) 괄호 앞뒤를 따로 판정한다.
+    /// /는 넣지 않는다: 경로와 URL(~/dl/fd)이 조각마다 한글로 바뀌는 쪽이 한/영 같은 글보다 훨씬 흔하다.
+    static let wordEndCharacters: Set<Character> = ["(", ")"]
+
     private enum Boundary {
         case space
+        /// 단어를 끝내는 글자(wordEndCharacters). 공백처럼 바꾼 단어 뒤에 그 글자를 넣는다.
+        case character(Character)
         /// 바꾸기 키로 단어를 끝낸다. 공백을 넣지 않고 단어 기억은 남긴다.
         case flip
         case enter(KeyModifiers)
@@ -70,17 +77,26 @@ final class AutoSwitchSession {
             return false
         }
 
+        /// 바꾼 단어 뒤에 넣는 글자. 이 경계 키는 앱에 따로 보내지 않는다.
+        var suffix: String {
+            switch self {
+            case .space: return " "
+            case let .character(ch): return String(ch)
+            default: return ""
+            }
+        }
+
         /// 끝낸 뒤에도 바로 앞 단어로 기억해 바꾸기와 다시 열기에 쓴다.
         var keepsWord: Bool {
             switch self {
-            case .space, .flip: return true
+            case .space, .character, .flip: return true
             default: return false
             }
         }
 
         func then() -> BoundaryKey? {
             switch self {
-            case .space, .flip: return nil
+            case .space, .character, .flip: return nil
             case let .enter(modifiers): return .enter(modifiers)
             case let .tab(modifiers): return .tab(modifiers)
             case let .move(keyCode, modifiers): return .move(keyCode, modifiers)
@@ -91,8 +107,8 @@ final class AutoSwitchSession {
     private struct Committed {
         let token: ParsedToken
         let verdict: TokenVerdict
-        /// 단어 뒤에 공백을 넣었는지. 바꾸기 키로 끝낸 단어는 공백이 없다.
-        var spaced = true
+        /// 단어 뒤에 넣은 글자: 공백, 괄호, 또는 바꾸기 키로 끝낸 단어의 빈 글.
+        var suffix = " "
         /// 바꾸기 키 차례(flipOrder)에서 지금 자리. 아직 누르지 않았으면 nil이다.
         var flipIndex: Int?
     }
@@ -120,7 +136,7 @@ final class AutoSwitchSession {
     var tailLength: Int {
         var length = token.utf16.count
         if let last {
-            length = max(length, last.verdict.render(last.token).utf16.count + (last.spaced ? 1 : 0))
+            length = max(length, last.verdict.render(last.token).utf16.count + last.suffix.utf16.count)
         }
         return length
     }
@@ -168,6 +184,11 @@ final class AutoSwitchSession {
         switch key {
         case let .character(ch, shift, time):
             settle()
+            if Self.wordEndCharacters.contains(ch), !token.isEmpty {
+                let action = commit(.character(ch), cycle: false)
+                lastShiftedCharacterTime = shift ? time : nil
+                return action
+            }
             token.append(ch)
             last = nil
             lastShiftedCharacterTime = shift ? time : nil
@@ -177,8 +198,8 @@ final class AutoSwitchSession {
                 // 영문으로 남은 바로 앞 단어 뒤 공백을 지우면 그 단어를 다시 연다. 오타를 고쳐 다시 판정한다.
                 if let last, last.verdict.language == .english {
                     let word = last.token.leading + last.token.core + last.token.trailing
-                    // 공백 없이 끝낸 단어는 이 Backspace가 단어의 마지막 글자를 지운다
-                    token = last.spaced ? word : String(word.dropLast())
+                    // 공백이나 괄호 없이 끝낸 단어는 이 Backspace가 단어의 마지막 글자를 지운다
+                    token = last.suffix.isEmpty ? String(word.dropLast()) : word
                 }
                 last = nil
             } else {
@@ -263,7 +284,7 @@ final class AutoSwitchSession {
 
         token = ""
         last = boundary.keepsWord
-            ? Committed(token: parsed, verdict: verdict, spaced: boundary.isSpace, flipIndex: flipIndex)
+            ? Committed(token: parsed, verdict: verdict, suffix: boundary.suffix, flipIndex: flipIndex)
             : nil
 
         let (delete, insert) = Self.difference(from: typed, to: verdict.render(parsed))
@@ -271,7 +292,7 @@ final class AutoSwitchSession {
             if case .flip = boundary { return .consume }
             return cycle ? .insert(" ") : .pass
         }
-        if boundary.isSpace { return .rewrite(delete: delete, insert: insert + " ", then: nil) }
+        if !boundary.suffix.isEmpty { return .rewrite(delete: delete, insert: insert + boundary.suffix, then: nil) }
         return .rewrite(delete: delete, insert: insert, then: boundary.then())
     }
 
@@ -315,10 +336,10 @@ final class AutoSwitchSession {
         return String(chars.suffix(1))
     }
 
-    /// 앱 글이 단어(와 뒤 공백)로 끝나는지. 터미널은 화면에 그린 글을 알려 주고, nvim은 줄 끝 공백을 다른 글자로
+    /// 앱 글이 단어(와 뒤 글자)로 끝나는지. 터미널은 화면에 그린 글을 알려 주고, nvim은 줄 끝 공백을 다른 글자로
     /// 그릴 수 있어(listchars의 trail) 뒤 공백 자리는 어떤 글자든 받는다.
-    static func ends(_ tail: String, with word: String, spaced: Bool) -> Bool {
-        guard spaced else { return tail.hasSuffix(word) }
+    static func ends(_ tail: String, with word: String, suffix: String) -> Bool {
+        guard suffix == " " else { return tail.hasSuffix(word + suffix) }
         return !tail.isEmpty && tail.dropLast().hasSuffix(word)
     }
 
@@ -340,10 +361,10 @@ final class AutoSwitchSession {
     }
 
     private func replace(_ committed: Committed, with next: TokenVerdict, flipIndex: Int?) -> SessionAction? {
-        let suffix = committed.spaced ? " " : ""
+        let suffix = committed.suffix
         let current = committed.verdict.render(committed.token)
         // 앱 글이 그 단어로 끝나지 않으면(커서를 옮겼거나 앱이 글을 바꿨으면) 건드리지 않는다
-        if let tail, !Self.ends(tail, with: current, spaced: committed.spaced) {
+        if let tail, !Self.ends(tail, with: current, suffix: suffix) {
             Log.shared.info("[Stats] flip-missing")
             Log.shared.debug("[AutoSwitch] last word not in app text: tail=\(tail.debugDescription) expected=\((current + suffix).debugDescription)")
             last = nil
@@ -351,7 +372,7 @@ final class AutoSwitchSession {
         }
         let (delete, insert) = Self.difference(from: current + suffix, to: next.render(committed.token) + suffix)
         guard delete > 0 || !insert.isEmpty else { return nil }
-        last = Committed(token: committed.token, verdict: next, spaced: committed.spaced, flipIndex: flipIndex)
+        last = Committed(token: committed.token, verdict: next, suffix: suffix, flipIndex: flipIndex)
         return .rewrite(delete: delete, insert: insert, then: nil)
     }
 
