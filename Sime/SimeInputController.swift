@@ -223,18 +223,27 @@ open class SimeInputController: IMKInputController {
 
         if isAutoSwitch {
             let modified = flags.contains(.maskCommand) || flags.contains(.maskAlternate) || flags.contains(.maskControl)
-            // Cmd/Opt/Ctrl+이동 키와 Enter는 앱이 먼저 가져가 handle에 오지 않을 수 있어(Emacs의 M-RET) 여기서 확정하고,
-            // 바꿀 때는 키를 붙잡았다가 다시 보낸다
-            let enter = keyCode == KeyCode.enter || keyCode == KeyCode.keypadEnter
-            if modified, enter || KeyCode.moveKeys.contains(keyCode), !rewriter.isBusy, !IsSecureEventInputEnabled() {
-                autoSwitch.documentTail = documentTail(client())
-                let modifiers = Self.modifiers(flags)
-                let action = autoSwitch.handle(enter
-                    ? .enter(modifiers.subtracting([.function, .numericPad]))
-                    : .move(keyCode, modifiers))
+            // 경계 키 가운데 Enter, Tab, Cmd/Opt/Ctrl+이동 키는 앱에 닿기 전에 여기서 확정하고, 바꿀 때는 키를
+            // 붙잡았다가 다시 보낸다. Chromium은 조합 중인 글이 없으면 입력기가 먹은 키도 keydown으로 페이지에 넘겨,
+            // keydown에서 Enter를 받는 채팅은 바꾸기 전 글을 먼저 보내고 Tab은 포커스를 먼저 옮긴다.
+            // 조합 키가 붙은 키는 앱이 먼저 가져가 handle에 오지 않을 수도 있다(Emacs의 M-RET).
+            let modifiers = Self.modifiers(flags)
+            let key: SessionKey?
+            switch keyCode {
+            case KeyCode.enter, KeyCode.keypadEnter: key = .enter(modifiers.subtracting([.function, .numericPad]))
+            case KeyCode.tab where !modifiers.contains(.command): key = .tab(modifiers.subtracting([.function, .numericPad]))
+            case let code where modified && KeyCode.moveKeys.contains(code): key = .move(code, modifiers)
+            default: key = nil
+            }
+            if let key, !rewriter.isBusy, !IsSecureEventInputEnabled() {
+                let sender = client()
+                prepareBoundary(sender)
+                let action = autoSwitch.handle(key)
+                noteClear("tap boundary key=\(keyCode)")
+                Log.shared.debug("[AutoSwitch] tap boundary key=\(keyCode) action=\(action)")
                 if case .rewrite = action { Log.shared.info("[Stats] auto") }
                 previewPanel.hide()
-                if case .rewrite = action { return perform(action, client()) }
+                if case .rewrite = action { return perform(action, sender) }
                 return false
             }
             handleAutoSwitchTap(keyCode: keyCode, modified: modified)
@@ -267,7 +276,7 @@ open class SimeInputController: IMKInputController {
 
     private func handleAutoSwitchTap(keyCode: UInt16, modified: Bool) {
         // 앱 메뉴가 먼저 가져가 handle에 오지 않는 단축키도 커서를 옮길 수 있으므로 토큰을 버린다
-        // Enter, Tab, 이동 키는 경계로 다룬다. 조합 키가 붙은 Enter와 이동 키는 위에서, 나머지는 handle에서 확정한다
+        // Enter, Tab, 이동 키는 경계로 다룬다. Enter, Tab, 조합 키가 붙은 이동 키는 위에서, 나머지는 handle에서 확정한다
         let boundary = keyCode == KeyCode.enter || keyCode == KeyCode.keypadEnter || keyCode == KeyCode.tab
             || KeyCode.moveKeys.contains(keyCode)
         if !rewriter.isBusy, !boundary, KeyCode.compositionKeys.contains(keyCode) || modified {
@@ -512,11 +521,7 @@ open class SimeInputController: IMKInputController {
         }
         let key = sessionKey(for: event)
         autoSwitch.shiftSpaceFlips = OptHandler.shared.shiftSpaceFlipEnabled
-        if key.isBoundary {
-            if UserWordFiles.shared.refresh() { autoSwitch.detector.lists = AutoSwitchLists.current() }
-            autoSwitch.documentTail = documentTail(sender)
-            holdFirstWord(sender)
-        }
+        if key.isBoundary { prepareBoundary(sender) }
         let action = autoSwitch.handle(key)
         if case .rewrite = action { Log.shared.info(key == .flip ? "[Stats] flip" : "[Stats] auto") }
         if key == .flip, action == .consume {
@@ -541,6 +546,13 @@ open class SimeInputController: IMKInputController {
         if case .character = key { holdFirstWord(sender) }
         updatePreview(sender)
         return consumed
+    }
+
+    /// 경계 키를 판정하기 전에 바뀐 단어 파일을 다시 읽고, 커서 앞 글과 첫 단어인지를 세션에 넣는다.
+    private func prepareBoundary(_ sender: Any?) {
+        if UserWordFiles.shared.refresh() { autoSwitch.detector.lists = AutoSwitchLists.current() }
+        autoSwitch.documentTail = documentTail(sender)
+        holdFirstWord(sender)
     }
 
     /// 첫 단어를 명령으로 받는 앱에서, 입력 칸 맨 앞의 단어를 영문으로 둔다. 앱이 커서 위치를 알려 줘야 한다.
