@@ -227,8 +227,58 @@ final class AutoSwitchSessionTests: XCTestCase {
     func testPunctuationAroundToken() {
         type("dkssud.")
         XCTAssertEqual(space(), .rewrite(delete: 7, insert: "안녕. ", then: nil))
-        type("(dkssud)")
-        XCTAssertEqual(space(), .rewrite(delete: 7, insert: "안녕) ", then: nil))
+        type("(dkssud")
+        XCTAssertEqual(paren(")"), .rewrite(delete: 6, insert: "안녕)", then: nil))
+        XCTAssertEqual(space(), .pass)
+    }
+
+    private func paren(_ ch: Character) -> SessionAction {
+        session.handle(.character(ch, shift: true, time: 0))
+    }
+
+    func testParenthesesEndWord() {
+        // 괄호에 붙여 친 한국어 단어와 괄호 뒤 조사를 따로 판정한다: 설정(config)을
+        type("tjfwjd")
+        XCTAssertEqual(paren("("), .rewrite(delete: 6, insert: "설정(", then: nil))
+        type("config")
+        XCTAssertEqual(paren(")"), .pass)
+        type("dmf")
+        XCTAssertEqual(space(), .rewrite(delete: 3, insert: "을 ", then: nil))
+        // 빈 단어 앞의 여는 괄호는 단어의 앞 글자로 남는다: (안녕)
+        type("(dkssud")
+        XCTAssertEqual(session.token, "(dkssud")
+        XCTAssertEqual(paren(")"), .rewrite(delete: 6, insert: "안녕)", then: nil))
+        // 영문은 그대로 넘긴다: f(x)
+        type("f")
+        XCTAssertEqual(paren("("), .pass)
+        type("x")
+        XCTAssertEqual(paren(")"), .pass)
+        XCTAssertEqual(session.token, "")
+    }
+
+    func testSlashDoesNotEndWord() {
+        type("rhks/dud")
+        XCTAssertEqual(space(), .pass)
+        type("~/dl/fd")
+        XCTAssertEqual(space(), .pass)
+    }
+
+    func testFlipAndBackspaceAfterParenthesis() {
+        type("ask")
+        XCTAssertEqual(paren("("), .pass)
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 3, insert: "나(", then: nil))
+        _ = session.handle(.reset)
+        // 괄호를 지우면 영문으로 남은 단어를 다시 연다
+        type("dkssdu")
+        XCTAssertEqual(paren("("), .pass)
+        XCTAssertEqual(session.handle(.backspace), .pass)
+        XCTAssertEqual(session.token, "dkssdu")
+        // 앱 글이 단어와 괄호로 끝나지 않으면 바꾸지 않는다
+        _ = session.handle(.reset)
+        type("ask")
+        _ = paren("(")
+        session.documentTail = "ask "
+        XCTAssertEqual(session.handle(.flip), .consume)
     }
 
     func testParticleRewritesOnlyParticle() {
