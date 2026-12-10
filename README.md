@@ -10,51 +10,27 @@
 
 ## 설치
 
-현재는 직접 빌드 후 설치하는 방법만 지원
+직접 빌드해 설치하는 방법만 있음. Xcode와 `Apple Development` 서명 인증서(Xcode 설정의 Accounts에서 만듦)가 필요함.
 
-Xcode가 설치되어 있어야 함
+### 1. 빌드와 설치
 
 ```bash
 git clone https://github.com/devsunb/sime.git
 cd sime
-
-# 빌드
-xcodebuild -project Sime.xcodeproj -scheme Sime -configuration Release build
-
-# 테스트 실행
-xcodebuild -project Sime.xcodeproj -scheme Sime -destination 'platform=macOS' test
-
-# 설치
-pkill -9 Sime.app
-rm -rf ~/Library/Input\ Methods/Sime.app
-mv ~/Library/Developer/Xcode/DerivedData/Sime-*/Build/Products/Release/Sime.app ~/Library/Input\ Methods/Sime.app
+sh build.sh   # Release 빌드, 서명, ~/Library/Input Methods/Sime.app 에 설치
 ```
 
-### 설정
+같은 인증서로 서명하므로 다시 빌드해도 손쉬운 사용 권한이 유지됨. 새 판으로 바꿀 때도 `sh build.sh`만 다시 실행함.
 
-설치 후 로그아웃/로그인 한 번 필요할 수 있음
+테스트는 `xcodebuild -project Sime.xcodeproj -scheme Sime -destination 'platform=macOS' test`로 돌림.
 
-시스템 설정 → 키보드 → 입력 소스 편집에서 한국어 - 선비 추가
+### 2. 입력 소스 추가
 
-#### ABC 없이 쓰기
+시스템 설정 → 키보드 → 입력 소스 편집에서 한국어 - 선비를 추가함. 목록에 없으면 로그아웃 뒤 다시 로그인함.
 
-한영 자동 모드만 쓰면 ABC가 필요 없지만, macOS 설정 화면에서는 ABC를 지울 수 없음. 입력 소스 설정의 켜진 목록에서 ABC 항목을 지우고 로그아웃하면 빠짐(재부팅 뒤에도 유지).
-한영 자동 모드는 보안 입력 중 키를 그대로 넘기므로 비밀번호 칸에서도 영문이 들어감.
+### 3. 손쉬운 사용 권한
 
-```bash
-defaults read com.apple.HIToolbox AppleEnabledInputSources   # ABC 항목의 순서를 확인
-f=/tmp/HIToolbox.plist; defaults export com.apple.HIToolbox "$f" && cp "$f" "$f.bak"
-/usr/libexec/PlistBuddy -c 'Delete :AppleEnabledInputSources:<ABC 항목 번호>' "$f"
-defaults import com.apple.HIToolbox "$f"   # 그다음 로그아웃
-```
-
-되돌릴 때는 설정 화면에서 ABC를 다시 추가함.
-Sime에 영문 입력 모드(`ComponentInputModeDict`)를 두어 ABC를 대신하게 하는 방법은 macOS가 받아들이지 않았음.
-
-### 권한
-
-**손쉬운 사용** 권한 필요 (앱 시작 시 권한 요청)
-- 시스템 설정 → 개인정보 보호 및 보안 → 손쉬운 사용에서 Sime 앱 추가
+Sime가 시작할 때 요청함. 시스템 설정 → 개인정보 보호 및 보안 → 손쉬운 사용에서 Sime를 켬.
 
 필요한 이유:
 - 특정 키 입력 시 한글 조합을 먼저 완료하기 위해 필요
@@ -62,17 +38,30 @@ Sime에 영문 입력 모드(`ComponentInputModeDict`)를 두어 ABC를 대신�
   - Cmd/Ctrl/Opt 조합 키
 - 손 뗄 때 입력(`processOnKeyUp`) 기능에도 필요하지만, 위 기능 때문에 항상 권한이 필요함
 
-### 세모이 활성화 방법
+### 4. 자판 고르기
 
-터미널에서 아래 명령 실행
+입력 메뉴에서 '한영 자동'이나 '두벌식'을 고르거나, 터미널에서 자판 번호를 씀(0: 두벌식, 1: 세모이, 2: 한영 자동).
 
-`defaults write dev.sunb.inputmethod.sime keyboard -int 1`
-- `0`: 비활성화 (두벌식)
-- `1`: 활성화 (세모이)
+```bash
+defaults write dev.sunb.inputmethod.sime keyboard -int 2
+```
 
-세부 설정은 아래 [설정](#설정) 섹션 참고
+skhd, Hammerspoon 등에서 이 명령으로 자판을 바꿀 수 있음. 세부 설정은 아래 [설정](#설정) 절에 있음.
 
-이렇게 한 이유: skhd, Hammerspoon 등을 이용해서 두벌식과 세모이를 쉽게 전환 가능
+### 5. ABC 빼기 (한영 자동만 쓸 때)
+
+한영 자동 모드는 영문도 Sime가 치므로 ABC가 필요 없음. macOS 설정 화면은 마지막 자판 배열인 ABC를 지우지 못하게 해서, 켜진 입력 소스 목록에서 스크립트로 뺌.
+
+Sime를 고르고 한영 자동 모드에서 영문이 들어가는 것을 본 뒤 실행함. Sime를 고른 상태가 아니면 스크립트가 멈춤.
+
+```bash
+sh scripts/remove-abc.sh   # 그다음 로그아웃
+```
+
+- 로그아웃하면 빠지고 재부팅 뒤에도 유지됨
+- 한영 자동 모드는 보안 입력 중 키를 그대로 넘기므로 비밀번호 칸에서도 영문이 들어감
+- 되돌릴 때는 설정 화면에서 ABC를 다시 추가함
+- Sime에 영문 입력 모드(`ComponentInputModeDict`)를 두어 ABC를 대신하게 하는 방법은 macOS가 받아들이지 않았음
 
 ## 배경
 
