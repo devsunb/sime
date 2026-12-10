@@ -256,6 +256,28 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(session.token, "")
     }
 
+    func testDocumentLagsWhileAppInsertsLate() {
+        // 바쁜 Emacs: 단어를 끝낸 키가 올 때 친 글자가 아직 없거나 앞부분만 있다
+        type("dkssud")
+        session.documentTail = "❯ 안녕 "
+        XCTAssertTrue(session.documentLags)
+        session.documentTail = "❯ dks"
+        XCTAssertTrue(session.documentLags)
+        // 다 들어오면 평소대로 바꾼다
+        session.documentTail = "❯ dkssud"
+        XCTAssertFalse(session.documentLags)
+        XCTAssertEqual(space(), .rewrite(delete: 6, insert: "안녕 ", then: nil))
+        // Vim의 idkssud: 끝 여섯 글자가 앱 글과 맞으면 기다리지 않고 i만 버린다
+        type("idkssud")
+        session.documentTail = "x dkssud"
+        XCTAssertFalse(session.documentLags)
+        XCTAssertEqual(space(), .rewrite(delete: 6, insert: "안녕 ", then: nil))
+        // 앱이 글을 알려 주지 않으면 기다리지 않는다
+        type("dkssud")
+        session.documentTail = nil
+        XCTAssertFalse(session.documentLags)
+    }
+
     func testSlashDoesNotEndWord() {
         type("rhks/dud")
         XCTAssertEqual(space(), .pass)
