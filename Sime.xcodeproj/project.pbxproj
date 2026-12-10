@@ -50,6 +50,7 @@
 		24EF00132F0113160007EF13 /* AutoSwitchSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00032F0113160007EF03 /* AutoSwitchSession.swift */; };
 		24EF00232F0113160007EF23 /* AutoSwitchSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00032F0113160007EF03 /* AutoSwitchSession.swift */; };
 		24EF00142F0113160007EF14 /* AutoSwitchIO.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00042F0113160007EF04 /* AutoSwitchIO.swift */; };
+		24EF00242F0113160007EF24 /* AutoSwitchIO.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00042F0113160007EF04 /* AutoSwitchIO.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -298,6 +299,7 @@
 				24EF00212F0113160007EF21 /* EnglishWordList.swift in Sources */,
 				24EF00222F0113160007EF22 /* AutoSwitchDetector.swift in Sources */,
 				24EF00232F0113160007EF23 /* AutoSwitchSession.swift in Sources */,
+				24EF00242F0113160007EF24 /* AutoSwitchIO.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
