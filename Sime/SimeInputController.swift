@@ -83,18 +83,24 @@ open class SimeInputController: IMKInputController {
     private let rewriter = KeystrokeRewriter()
 
     /// 단어를 끝낸 키를 받았는데 앱 글에 친 단어가 덜 들어갔을 때(바쁜 Emacs) 붙잡아 둔 키와 그 뒤에 친 키.
+    /// 이벤트 탭에서 붙잡은 키는 앱이 앞서 친 키를 입력기에 다 넘길 때까지(synced) 판정하지 않는다.
     private struct BoundaryWait {
         let key: SessionKey
         let original: KeystrokeRewriter.QueuedKey
-        let sender: Any?
-        let started: Date
+        var sender: Any?
+        var started: Date
+        var synced: Bool
+        let generation: Int
         var queued: [KeystrokeRewriter.QueuedKey] = []
     }
 
     private var boundaryWait: BoundaryWait?
+    private var boundaryWaitGeneration = 0
     /// 앱 글을 다시 읽는 간격과, 덜 들어간 채로 기다리는 최대 시간
     static let boundaryWaitInterval: TimeInterval = 0.02
     static let boundaryWaitLimit: TimeInterval = 0.3
+    /// 이벤트 탭의 경계 키를 붙잡고 표시 키가 입력기에 돌아오기를 기다리는 최대 시간
+    static let boundarySyncLimit: TimeInterval = 1.0
     private lazy var previewPanel = PreviewPanel()
     /// 단어를 마지막으로 비운 원인과 그 뒤 받은 글자 키 수. 바꾸기 키가 바꿀 단어를 찾지 못한 까닭을 로그로 가른다.
     private var lastClear = (reason: "start", time: Date(), characters: 0)
@@ -254,22 +260,14 @@ open class SimeInputController: IMKInputController {
             case let code where modified && KeyCode.moveKeys.contains(code): key = .move(code, modifiers)
             default: key = nil
             }
+            // 탭은 앱보다 먼저 키를 본다. 앱이 바쁘면 앞서 친 글자가 아직 입력기에 오지 않았으므로, 키를 붙잡고
+            // 표시 키를 보내 그 키가 입력기에 돌아온 뒤(앞 글자를 다 받은 뒤) 판정한다.
             if let key, !rewriter.isBusy, !IsSecureEventInputEnabled() {
-                let sender = client()
-                prepareBoundary(sender)
-                if autoSwitch.documentLags {
-                    startBoundaryWait(key, original: KeystrokeRewriter.QueuedKey(keyCode: CGKeyCode(keyCode), flags: flags),
-                                      sender: sender)
-                    previewPanel.hide()
-                    return true
-                }
-                let action = autoSwitch.handle(key)
-                noteClear("tap boundary key=\(keyCode)")
-                Log.shared.debug("[AutoSwitch] tap boundary key=\(keyCode) action=\(action)")
-                if case .rewrite = action { Log.shared.info("[Stats] auto") }
+                Log.shared.debug("[AutoSwitch] tap boundary key=\(keyCode) held")
+                startBoundaryWait(key, original: KeystrokeRewriter.QueuedKey(keyCode: CGKeyCode(keyCode), flags: flags),
+                                  sender: client(), synced: false)
                 previewPanel.hide()
-                if case .rewrite = action { return perform(action, sender) }
-                return false
+                return true
             }
             handleAutoSwitchTap(keyCode: keyCode, modified: modified)
             return false
@@ -537,8 +535,21 @@ open class SimeInputController: IMKInputController {
 
     private func handleAutoSwitch(_ event: NSEvent, _ sender: Any!) -> Bool {
         if let consumed = rewriter.intercept(event) { return consumed }
-        if event.cgEvent?.getIntegerValueField(.eventSourceUserData) == KeystrokeRewriter.passMarker { return false }
-        if boundaryWait != nil {
+        // 입력기에 온 이벤트에서는 Sime이 붙인 표시를 읽을 수 없어 키 코드로 가른다(바꾸기의 표시 키 F20과 같다)
+        if event.type == .keyDown, rewriter.takePassThrough(CGKeyCode(event.keyCode)) { return false }
+        if event.type == .keyDown, CGKeyCode(event.keyCode) == KeystrokeRewriter.syncKeyCode {
+            // 탭에서 붙잡은 경계 키의 표시 키. 앱이 앞서 친 키를 모두 넘겼으니 이제 판정한다
+            if var wait = boundaryWait, !wait.synced {
+                wait.synced = true
+                wait.sender = sender
+                wait.started = Date()
+                boundaryWait = wait
+                Log.shared.debug("[AutoSwitch] 경계 키 표시 키가 돌아옴")
+                pollBoundaryWait()
+            }
+            return true
+        }
+        if let wait = boundaryWait, wait.synced {
             guard event.type == .keyDown else {
                 flushBoundaryWait("event")
                 return false
@@ -560,10 +571,11 @@ open class SimeInputController: IMKInputController {
         autoSwitch.shiftSpaceFlips = OptHandler.shared.shiftSpaceFlipEnabled
         if key.isBoundary {
             prepareBoundary(sender)
-            if autoSwitch.documentLags {
+            // 탭에서 붙잡은 키가 있으면 그보다 앞서 친 경계 키다. 기다림을 겹치지 않고 바로 판정한다
+            if boundaryWait == nil, autoSwitch.documentLags {
                 let flags = KeystrokeRewriter.flags(event.modifierFlags)
                 startBoundaryWait(key, original: KeystrokeRewriter.QueuedKey(keyCode: CGKeyCode(event.keyCode), flags: flags),
-                                  sender: sender)
+                                  sender: sender, synced: true)
                 previewPanel.hide()
                 return true
             }
@@ -594,14 +606,30 @@ open class SimeInputController: IMKInputController {
         return consumed
     }
 
-    /// 앱 글에 친 단어가 덜 들어갔으면 경계 키를 먹고, 글이 다 들어오거나 시간이 다 될 때까지 다시 읽는다.
+    /// 경계 키를 먹고 판정을 미룬다. synced가 false면(이벤트 탭) 표시 키를 보내 입력기에 돌아오기를 기다리고,
+    /// 그 뒤나 synced가 true일 때(입력기 경로) 앱 글에 친 단어가 다 들어오거나 시간이 다 될 때까지 다시 읽는다.
     /// 그동안 친 키는 붙잡았다가 판정 뒤 차례대로 다시 보낸다.
-    private func startBoundaryWait(_ key: SessionKey, original: KeystrokeRewriter.QueuedKey, sender: Any?) {
-        boundaryWait = BoundaryWait(key: key, original: original, sender: sender, started: Date())
-        Log.shared.info("[Stats] wait")
-        Log.shared.debug("[AutoSwitch] 앱 글에 단어가 덜 들어가 경계 키를 붙잡음 key=\(original.keyCode)")
+    private func startBoundaryWait(_ key: SessionKey, original: KeystrokeRewriter.QueuedKey, sender: Any?, synced: Bool) {
+        boundaryWaitGeneration += 1
+        let generation = boundaryWaitGeneration
+        boundaryWait = BoundaryWait(key: key, original: original, sender: sender, started: Date(), synced: synced,
+                                    generation: generation)
         autoSwitch.documentTail = nil
-        scheduleBoundaryWait()
+        if synced {
+            Log.shared.info("[Stats] wait")
+            scheduleBoundaryWait()
+            return
+        }
+        rewriter.postSync()
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.boundarySyncLimit) { [weak self] in
+            // 앞서 붙잡았다 판정을 마친 키의 타이머가 새로 붙잡은 키를 끝내지 않게 세대를 본다
+            guard let self, var wait = self.boundaryWait, !wait.synced, wait.generation == generation else { return }
+            Log.shared.info("[Stats] sync-timeout")
+            wait.synced = true
+            wait.started = Date()
+            self.boundaryWait = wait
+            self.pollBoundaryWait()
+        }
     }
 
     private func scheduleBoundaryWait() {
@@ -611,7 +639,9 @@ open class SimeInputController: IMKInputController {
     }
 
     private func pollBoundaryWait() {
-        guard let wait = boundaryWait else { return }
+        guard let wait = boundaryWait, wait.synced else { return }
+        if UserWordFiles.shared.refresh() { autoSwitch.detector.lists = AutoSwitchLists.current() }
+        holdFirstWord(wait.sender)
         autoSwitch.documentTail = documentTail(wait.sender)
         let waited = Date().timeIntervalSince(wait.started)
         if autoSwitch.documentLags, waited < Self.boundaryWaitLimit {

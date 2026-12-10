@@ -129,9 +129,31 @@ final class KeystrokeRewriter {
         for key in keys { post(key.keyCode, flags: key.flags) }
     }
 
-    /// 판정을 마친 키를 세션을 거치지 않고 앱에 보낸다.
+    /// 경계 키를 붙잡을 때 보내는 표시 키(F17). 입력기에 돌아오면 그 앞의 키를 앱이 모두 넘긴 것이다.
+    /// 바꾸기의 표시 키(F20)와 따로 두어, 그사이 바꾸기가 시작되어도 서로의 표시 키로 읽지 않는다.
+    static let syncKeyCode: CGKeyCode = 0x40
+
+    func postSync() {
+        post(Self.syncKeyCode)
+    }
+
+    /// 판정을 마친 키를 세션을 거치지 않고 앱에 보낸다. 입력기에 온 이벤트에서는 표시(eventSourceUserData)를
+    /// 읽을 수 없어, 보낸 키 코드를 기억했다가 같은 키가 오면 세션에 넘기지 않는다(takePassThrough).
     func passThrough(_ key: QueuedKey) {
+        passing.append((key.keyCode, Date()))
         post(key.keyCode, flags: key.flags, marker: Self.passMarker)
+    }
+
+    private var passing: [(keyCode: CGKeyCode, time: Date)] = []
+    /// 보낸 키가 입력기에 오지 않는 앱(조합 키를 먼저 가져가는 Emacs)도 있어, 이만큼 지나면 잊는다.
+    static let passThroughLimit: TimeInterval = 0.5
+
+    /// 이 키가 passThrough로 보낸 키면 기억에서 지우고 true를 돌려준다.
+    func takePassThrough(_ keyCode: CGKeyCode) -> Bool {
+        passing.removeAll { Date().timeIntervalSince($0.time) > Self.passThroughLimit }
+        guard let first = passing.first, first.keyCode == keyCode else { return false }
+        passing.removeFirst()
+        return true
     }
 
     private func post(_ keyCode: CGKeyCode, flags: CGEventFlags = [], marker: Int64 = KeystrokeRewriter.marker) {
