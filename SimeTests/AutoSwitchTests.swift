@@ -732,3 +732,22 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertNil(session.preview())
     }
 }
+
+final class KeystrokeRewriterTests: XCTestCase {
+    private func keyDown(_ keyCode: CGKeyCode) -> NSEvent {
+        NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+                         context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false,
+                         keyCode: UInt16(keyCode))!
+    }
+
+    func testLateSentinelIsEatenWhenIdle() {
+        let rewriter = KeystrokeRewriter()
+        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode)), true)
+    }
+
+    func testOtherKeysPassWhenIdle() {
+        let rewriter = KeystrokeRewriter()
+        XCTAssertNil(rewriter.intercept(keyDown(0x00)))
+        XCTAssertNil(rewriter.intercept(keyDown(KeystrokeRewriter.backspaceKeyCode)))
+    }
+}
