@@ -296,16 +296,30 @@ final class AutoSwitchSession {
         return .rewrite(delete: delete, insert: insert, then: boundary.then())
     }
 
+    /// 커서 앞 글에 친 단어가 덜 들어간 꼴인지. Emacs는 키를 받고 조금 뒤에 글을 넣어, 바쁠 때 단어를 끝낸 키를
+    /// 받으면 뒷글자가 아직 없다. 그대로 판정하면 trimToDocument가 단어를 버리므로, 컨트롤러가 키를 붙잡고
+    /// 다시 읽는다. 단어 끝 두 글자 넘게 앱 글과 맞으면(Vim의 idkssud에서 dkssud) 덜 들어간 것이 아니다.
+    var documentLags: Bool {
+        guard let tail = documentTail, !token.isEmpty else { return false }
+        let keep = Self.documentSuffixLength(token, tail: tail)
+        return keep < token.count && keep < 2
+    }
+
+    /// 단어 끝에서부터 앱 글의 끝과 맞는 글자 수.
+    static func documentSuffixLength(_ token: String, tail: String) -> Int {
+        let chars = Array(token)
+        for length in stride(from: chars.count, to: 0, by: -1)
+        where tail.hasSuffix(String(chars[(chars.count - length)...])) {
+            return length
+        }
+        return 0
+    }
+
     /// 쌓인 단어 가운데 앱 글에 실제로 들어간 뒷부분만 남긴다. Vim, evil의 명령 키(idkssud의 i, ciw)처럼
     /// 앱이 글로 넣지 않은 앞부분을 버린다.
     private func trimToDocument(_ tail: String) {
         let chars = Array(token)
-        var keep = 0
-        for length in stride(from: chars.count, to: 0, by: -1)
-        where tail.hasSuffix(String(chars[(chars.count - length)...])) {
-            keep = length
-            break
-        }
+        let keep = Self.documentSuffixLength(token, tail: tail)
         if keep < chars.count {
             Log.shared.info("[Stats] trim")
             Log.shared.debug("[AutoSwitch] 앱 글에 없는 앞 키 \(chars.count - keep)개를 버림 tail=\(tail.debugDescription)")
