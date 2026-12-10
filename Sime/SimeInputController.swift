@@ -81,6 +81,20 @@ open class SimeInputController: IMKInputController {
 
     private lazy var autoSwitch = AutoSwitchSession(detector: AutoSwitchDetector(lists: .builtin))
     private let rewriter = KeystrokeRewriter()
+
+    /// 단어를 끝낸 키를 받았는데 앱 글에 친 단어가 덜 들어갔을 때(바쁜 Emacs) 붙잡아 둔 키와 그 뒤에 친 키.
+    private struct BoundaryWait {
+        let key: SessionKey
+        let original: KeystrokeRewriter.QueuedKey
+        let sender: Any?
+        let started: Date
+        var queued: [KeystrokeRewriter.QueuedKey] = []
+    }
+
+    private var boundaryWait: BoundaryWait?
+    /// 앱 글을 다시 읽는 간격과, 덜 들어간 채로 기다리는 최대 시간
+    static let boundaryWaitInterval: TimeInterval = 0.02
+    static let boundaryWaitLimit: TimeInterval = 0.3
     private lazy var previewPanel = PreviewPanel()
     /// 단어를 마지막으로 비운 원인과 그 뒤 받은 글자 키 수. 바꾸기 키가 바꿀 단어를 찾지 못한 까닭을 로그로 가른다.
     private var lastClear = (reason: "start", time: Date(), characters: 0)
@@ -217,9 +231,14 @@ open class SimeInputController: IMKInputController {
 
     /// 이벤트 탭에서 본 keyDown. 앱에 보내지 않고 먹을 때 true를 돌려준다.
     private func handleEventTapKeyDown(_ event: CGEvent) -> Bool {
-        if event.getIntegerValueField(.eventSourceUserData) == KeystrokeRewriter.marker { return false }
+        let mark = event.getIntegerValueField(.eventSourceUserData)
+        if mark == KeystrokeRewriter.marker || mark == KeystrokeRewriter.passMarker { return false }
         let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
         let flags = event.flags
+        if isAutoSwitch, boundaryWait != nil {
+            boundaryWait?.queued.append(KeystrokeRewriter.QueuedKey(keyCode: CGKeyCode(keyCode), flags: flags))
+            return true
+        }
 
         if isAutoSwitch {
             let modified = flags.contains(.maskCommand) || flags.contains(.maskAlternate) || flags.contains(.maskControl)
@@ -238,6 +257,12 @@ open class SimeInputController: IMKInputController {
             if let key, !rewriter.isBusy, !IsSecureEventInputEnabled() {
                 let sender = client()
                 prepareBoundary(sender)
+                if autoSwitch.documentLags {
+                    startBoundaryWait(key, original: KeystrokeRewriter.QueuedKey(keyCode: CGKeyCode(keyCode), flags: flags),
+                                      sender: sender)
+                    previewPanel.hide()
+                    return true
+                }
                 let action = autoSwitch.handle(key)
                 noteClear("tap boundary key=\(keyCode)")
                 Log.shared.debug("[AutoSwitch] tap boundary key=\(keyCode) action=\(action)")
@@ -317,6 +342,7 @@ open class SimeInputController: IMKInputController {
 
     override open func deactivateServer(_ sender: Any!) {
         super.deactivateServer(sender)
+        flushBoundaryWait("deactivate")
         rewriter.cancel()
         resetAutoSwitch("deactivate")
         hangul.flush()
@@ -343,6 +369,7 @@ open class SimeInputController: IMKInputController {
 
     override open func commitComposition(_ sender: Any!) {
         if isAutoSwitch {
+            if boundaryWait != nil { flushBoundaryWait("commitComposition") }
             if !rewriter.isBusy { resetAutoSwitch("commitComposition") }
             return
         }
@@ -510,6 +537,16 @@ open class SimeInputController: IMKInputController {
 
     private func handleAutoSwitch(_ event: NSEvent, _ sender: Any!) -> Bool {
         if let consumed = rewriter.intercept(event) { return consumed }
+        if event.cgEvent?.getIntegerValueField(.eventSourceUserData) == KeystrokeRewriter.passMarker { return false }
+        if boundaryWait != nil {
+            guard event.type == .keyDown else {
+                flushBoundaryWait("event")
+                return false
+            }
+            let flags = KeystrokeRewriter.flags(event.modifierFlags)
+            boundaryWait?.queued.append(KeystrokeRewriter.QueuedKey(keyCode: CGKeyCode(event.keyCode), flags: flags))
+            return true
+        }
         // 비밀번호 입력 중에는 토큰을 기록하지도, 미리 보이지도, 바꾸지도 않는다
         if IsSecureEventInputEnabled() {
             resetAutoSwitch("secure")
@@ -521,7 +558,16 @@ open class SimeInputController: IMKInputController {
         }
         let key = sessionKey(for: event)
         autoSwitch.shiftSpaceFlips = OptHandler.shared.shiftSpaceFlipEnabled
-        if key.isBoundary { prepareBoundary(sender) }
+        if key.isBoundary {
+            prepareBoundary(sender)
+            if autoSwitch.documentLags {
+                let flags = KeystrokeRewriter.flags(event.modifierFlags)
+                startBoundaryWait(key, original: KeystrokeRewriter.QueuedKey(keyCode: CGKeyCode(event.keyCode), flags: flags),
+                                  sender: sender)
+                previewPanel.hide()
+                return true
+            }
+        }
         let action = autoSwitch.handle(key)
         if case .rewrite = action { Log.shared.info(key == .flip ? "[Stats] flip" : "[Stats] auto") }
         if key == .flip, action == .consume {
@@ -546,6 +592,68 @@ open class SimeInputController: IMKInputController {
         if case .character = key { holdFirstWord(sender) }
         updatePreview(sender)
         return consumed
+    }
+
+    /// 앱 글에 친 단어가 덜 들어갔으면 경계 키를 먹고, 글이 다 들어오거나 시간이 다 될 때까지 다시 읽는다.
+    /// 그동안 친 키는 붙잡았다가 판정 뒤 차례대로 다시 보낸다.
+    private func startBoundaryWait(_ key: SessionKey, original: KeystrokeRewriter.QueuedKey, sender: Any?) {
+        boundaryWait = BoundaryWait(key: key, original: original, sender: sender, started: Date())
+        Log.shared.info("[Stats] wait")
+        Log.shared.debug("[AutoSwitch] 앱 글에 단어가 덜 들어가 경계 키를 붙잡음 key=\(original.keyCode)")
+        autoSwitch.documentTail = nil
+        scheduleBoundaryWait()
+    }
+
+    private func scheduleBoundaryWait() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.boundaryWaitInterval) { [weak self] in
+            self?.pollBoundaryWait()
+        }
+    }
+
+    private func pollBoundaryWait() {
+        guard let wait = boundaryWait else { return }
+        autoSwitch.documentTail = documentTail(wait.sender)
+        let waited = Date().timeIntervalSince(wait.started)
+        if autoSwitch.documentLags, waited < Self.boundaryWaitLimit {
+            autoSwitch.documentTail = nil
+            scheduleBoundaryWait()
+            return
+        }
+        boundaryWait = nil
+        let caughtUp = !autoSwitch.documentLags
+        Log.shared.debug("[AutoSwitch] 경계 키 판정 waited=\(Int(waited * 1000))ms caughtUp=\(caughtUp)")
+        if !caughtUp { Log.shared.info("[Stats] wait-timeout") }
+        let action = autoSwitch.handle(wait.key)
+        if case .rewrite = action { Log.shared.info(wait.key == .flip ? "[Stats] flip" : "[Stats] auto") }
+        noteClear("waited boundary key=\(wait.original.keyCode)")
+        switch action {
+        case let .rewrite(delete, insert, then):
+            guard let client = wait.sender as? IMKTextInput else {
+                Log.shared.error("[AutoSwitch] 클라이언트가 없어 바꾸지 못함")
+                rewriter.passThrough(wait.original)
+                rewriter.replay(wait.queued)
+                return
+            }
+            rewriter.start(deleteCount: delete, text: insert, then: then, client: client, queued: wait.queued)
+        case let .insert(text):
+            (wait.sender as? IMKTextInput)?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
+            rewriter.replay(wait.queued)
+        case .consume:
+            rewriter.replay(wait.queued)
+        case .pass:
+            rewriter.passThrough(wait.original)
+            rewriter.replay(wait.queued)
+        }
+    }
+
+    /// 기다리는 중에 입력기가 꺼지거나 키가 아닌 이벤트가 오면 판정하지 않고 붙잡은 키를 그대로 보낸다.
+    private func flushBoundaryWait(_ reason: String) {
+        guard let wait = boundaryWait else { return }
+        boundaryWait = nil
+        Log.shared.info("[AutoSwitch] 경계 키 기다리기를 멈춤 reason=\(reason)")
+        resetAutoSwitch("wait \(reason)")
+        rewriter.passThrough(wait.original)
+        rewriter.replay(wait.queued)
     }
 
     /// 경계 키를 판정하기 전에 바뀐 단어 파일을 다시 읽고, 커서 앞 글과 첫 단어인지를 세션에 넣는다.

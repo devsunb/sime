@@ -15,12 +15,14 @@ final class KeystrokeRewriter {
     static let sentinelKeyCode: CGKeyCode = 0x5A
     /// Sime이 보낸 키 이벤트 표시. 이벤트 탭이 자기가 보낸 키를 다시 다루지 않게 한다.
     static let marker: Int64 = 0x5349_4D45
+    /// 세션을 거치지 않고 앱에 그대로 넘길 키의 표시. 판정을 마친 경계 키를 다시 보낼 때 쓴다.
+    static let passMarker: Int64 = 0x5349_4D50
     /// 표시 키를 기다리는 시간. 지울 글자가 많으면 늘린다.
     static func timeout(forDeleting count: Int) -> TimeInterval { 1.0 + 0.01 * Double(count) }
     /// 붙잡을 수 있는 사용자 키 수. 넘으면 바꾸기를 멈춘다.
     static let maxQueued = 64
 
-    private struct QueuedKey {
+    struct QueuedKey {
         let keyCode: CGKeyCode
         let flags: CGEventFlags
     }
@@ -39,18 +41,20 @@ final class KeystrokeRewriter {
 
     var isBusy: Bool { pending != nil }
 
-    func start(deleteCount: Int, text: String, then: BoundaryKey?, client: IMKTextInput) {
+    /// queued는 이미 붙잡아 둔 사용자 키(경계 키를 기다리는 동안 친 키)다. 바꾼 뒤 차례대로 다시 보낸다.
+    func start(deleteCount: Int, text: String, then: BoundaryKey?, client: IMKTextInput, queued: [QueuedKey] = []) {
         guard pending == nil else {
             Log.shared.error("[AutoSwitch] 바꾸는 중에 다른 바꾸기가 들어옴")
+            replay(queued)
             return
         }
         guard deleteCount > 0 else {
-            finish(text: text, then: then, client: client, queued: [])
+            finish(text: text, then: then, client: client, queued: queued)
             return
         }
         generation += 1
         let current = generation
-        pending = Pending(remainingBackspaces: deleteCount, text: text, then: then, client: client, queued: [],
+        pending = Pending(remainingBackspaces: deleteCount, text: text, then: then, client: client, queued: queued,
                           generation: current)
         for _ in 0..<deleteCount { post(Self.backspaceKeyCode) }
         post(Self.sentinelKeyCode)
@@ -121,11 +125,16 @@ final class KeystrokeRewriter {
         replay(current.queued)
     }
 
-    private func replay(_ keys: [QueuedKey]) {
+    func replay(_ keys: [QueuedKey]) {
         for key in keys { post(key.keyCode, flags: key.flags) }
     }
 
-    private func post(_ keyCode: CGKeyCode, flags: CGEventFlags = []) {
+    /// 판정을 마친 키를 세션을 거치지 않고 앱에 보낸다.
+    func passThrough(_ key: QueuedKey) {
+        post(key.keyCode, flags: key.flags, marker: Self.passMarker)
+    }
+
+    private func post(_ keyCode: CGKeyCode, flags: CGEventFlags = [], marker: Int64 = KeystrokeRewriter.marker) {
         let source = CGEventSource(stateID: .privateState)
         for down in [true, false] {
             guard let event = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: down) else {
@@ -133,7 +142,7 @@ final class KeystrokeRewriter {
                 continue
             }
             event.flags = flags
-            event.setIntegerValueField(.eventSourceUserData, value: Self.marker)
+            event.setIntegerValueField(.eventSourceUserData, value: marker)
             event.post(tap: .cghidEventTap)
         }
     }
@@ -149,7 +158,7 @@ final class KeystrokeRewriter {
         return flags
     }
 
-    private static func flags(_ modifiers: NSEvent.ModifierFlags) -> CGEventFlags {
+    static func flags(_ modifiers: NSEvent.ModifierFlags) -> CGEventFlags {
         var flags: CGEventFlags = []
         if modifiers.contains(.shift) { flags.insert(.maskShift) }
         if modifiers.contains(.control) { flags.insert(.maskControl) }
