@@ -95,6 +95,10 @@ open class SimeInputController: IMKInputController {
     }
 
     private var boundaryWait: BoundaryWait?
+    /// 마지막으로 입력기와 맞춘 뒤(켜질 때, 표시 키가 돌아오거나 기다림이 끝날 때) 이벤트 탭이 본 글자 키 수.
+    /// 0이면 입력기가 판정할 단어가 없으므로 경계 키를 붙잡지 않는다. 입력 칸이 없는 창(Finder의 휴지통 비우기 확인 창)도
+    /// 입력기를 켜지만 표시 키를 입력기에 넘기지 않아, 붙잡으면 Enter마다 boundarySyncLimit를 다 기다린다.
+    private var tapTypedSinceSync = 0
     private var boundaryWaitGeneration = 0
     /// 앱 글을 다시 읽는 간격과, 덜 들어간 채로 기다리는 최대 시간
     static let boundaryWaitInterval: TimeInterval = 0.02
@@ -240,6 +244,7 @@ open class SimeInputController: IMKInputController {
         if mark == KeystrokeRewriter.marker || mark == KeystrokeRewriter.passMarker { return false }
         let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
         let flags = event.flags
+        if isAutoSwitch, Self.isTyping(keyCode: keyCode, flags: flags) { tapTypedSinceSync += 1 }
         if isAutoSwitch, boundaryWait != nil {
             boundaryWait?.queued.append(KeystrokeRewriter.QueuedKey(keyCode: CGKeyCode(keyCode), flags: flags))
             return true
@@ -261,8 +266,8 @@ open class SimeInputController: IMKInputController {
             }
             // 탭은 앱보다 먼저 키를 본다. 앱이 바쁘면 앞서 친 글자가 아직 입력기에 오지 않았으므로, 키를 붙잡고
             // 표시 키를 보내 그 키가 입력기에 돌아온 뒤(앞 글자를 다 받은 뒤) 판정한다.
-            if let key, !rewriter.isBusy, !IsSecureEventInputEnabled() {
-                Log.shared.debug("[AutoSwitch] tap boundary key=\(keyCode) held")
+            if let key, tapTypedSinceSync > 0, !rewriter.isBusy, !IsSecureEventInputEnabled() {
+                Log.shared.debug("[AutoSwitch] tap boundary key=\(keyCode) held controller=\(ObjectIdentifier(self).hashValue) front=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "nil")")
                 startBoundaryWait(key, original: KeystrokeRewriter.QueuedKey(keyCode: CGKeyCode(keyCode), flags: flags),
                                   sender: client(), synced: false)
                 previewPanel.hide()
@@ -283,6 +288,18 @@ open class SimeInputController: IMKInputController {
             commitComposition(client())
         }
         return false
+    }
+
+    /// 입력기가 단어로 받을 수 있는 키인지. 조합 키가 붙은 키, 경계 키, 이동 키, 확정 키는 단어를 만들지 않는다.
+    private static func isTyping(keyCode: UInt16, flags: CGEventFlags) -> Bool {
+        if flags.contains(.maskCommand) || flags.contains(.maskAlternate) || flags.contains(.maskControl) { return false }
+        if keyCode == KeyCode.enter || keyCode == KeyCode.keypadEnter || keyCode == KeyCode.tab { return false }
+        return !KeyCode.moveKeys.contains(keyCode) && !KeyCode.compositionKeys.contains(keyCode)
+    }
+
+    /// 입력기가 앞서 친 키를 다 받은 때. 기다리는 동안 붙잡은 글자 키는 판정 뒤에 다시 보내므로 아직 입력기에 오지 않았다.
+    private func noteSynced(_ wait: BoundaryWait) {
+        tapTypedSinceSync = wait.queued.filter { Self.isTyping(keyCode: UInt16($0.keyCode), flags: $0.flags) }.count
     }
 
     private static func modifiers(_ flags: CGEventFlags) -> KeyModifiers {
@@ -329,9 +346,10 @@ open class SimeInputController: IMKInputController {
     // MARK: - IMKInputController Overrides
 
     override open func activateServer(_ sender: Any!) {
-        Log.shared.debug("[Input] activateServer")
+        Log.shared.debug("[Input] activateServer controller=\(ObjectIdentifier(self).hashValue)")
         super.activateServer(sender)
         SimeInputController.activeController = self
+        tapTypedSinceSync = 0
         hangul = Hangul()
         hangul.start(OptHandler.shared.keyboardTag)
         if isAutoSwitch { configureAutoSwitch(sender) }
@@ -348,7 +366,7 @@ open class SimeInputController: IMKInputController {
         hangul.flush()
         updateDisplay(sender)
         hangul.stop()
-        Log.shared.debug("[Input] deactivateServer")
+        Log.shared.debug("[Input] deactivateServer controller=\(ObjectIdentifier(self).hashValue)")
     }
 
     override open func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
@@ -546,6 +564,7 @@ open class SimeInputController: IMKInputController {
                 wait.sender = sender
                 wait.started = Date()
                 boundaryWait = wait
+                noteSynced(wait)
                 Log.shared.debug("[AutoSwitch] 경계 키 표시 키가 돌아옴")
                 pollBoundaryWait()
             }
@@ -630,6 +649,7 @@ open class SimeInputController: IMKInputController {
             wait.synced = true
             wait.started = Date()
             self.boundaryWait = wait
+            self.noteSynced(wait)
             self.pollBoundaryWait()
         }
     }
