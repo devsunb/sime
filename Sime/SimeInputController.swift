@@ -115,7 +115,7 @@ open class SimeInputController: IMKInputController {
         super.init(server: server, delegate: delegate, client: inputClient)
         setupNotificationObservers()
         setupKeyUpMonitorIfNeeded()
-        SimeInputController.setupSharedEventTap(controller: self)
+        SimeInputController.setupSharedEventTap()
         SimeInputController.setupDropNotification()
     }
 
@@ -193,8 +193,7 @@ open class SimeInputController: IMKInputController {
         keyUpMonitor = nil
     }
 
-    private static func setupSharedEventTap(controller: SimeInputController) {
-        activeController = controller
+    private static func setupSharedEventTap() {
         guard sharedEventTap == nil else { return }
 
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
@@ -341,6 +340,9 @@ open class SimeInputController: IMKInputController {
     override open func deactivateServer(_ sender: Any!) {
         super.deactivateServer(sender)
         flushBoundaryWait("deactivate")
+        // 입력기가 꺼진 곳(입력 칸이 없는 창, 앱 전환 화면)에서는 표시 키가 입력기에 돌아오지 않는다. 남겨 두면
+        // 이벤트 탭이 Enter를 붙잡고 1초를 기다린다. 다른 앱의 입력기가 먼저 켜졌으면 그 자리는 두고 간다.
+        if SimeInputController.activeController === self { SimeInputController.activeController = nil }
         rewriter.detach()
         resetAutoSwitch("deactivate")
         hangul.flush()
