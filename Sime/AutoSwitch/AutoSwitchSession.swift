@@ -111,6 +111,17 @@ final class AutoSwitchSession {
         var suffix = " "
         /// 바꾸기 키 차례(flipOrder)에서 지금 자리. 아직 누르지 않았으면 nil이다.
         var flipIndex: Int?
+        /// flipOrder 대신 쓸 바꾸기 차례. 앞 영문과 합친 단어는 앞만 영문으로 남기는 후보를 둘째에 둔다.
+        var order: [TokenVerdict]?
+    }
+
+    /// 끊긴 뒤 이어 친 단어를 앞 영문과 어떻게 할지
+    enum FrontMerge: Equatable {
+        case none
+        /// 앞 영문(앱 글)을 합쳐 판정한다.
+        case merge(String)
+        /// 고치려고 영문으로 돌린 단어의 중간에서 친 글자다. 판정하지 않고 영문으로 둔다.
+        case insideEdit
     }
 
     let detector: AutoSwitchDetector
@@ -131,6 +142,17 @@ final class AutoSwitchSession {
     /// 그때는 친 키가 모두 앱 글에 들어갔다고 본다. 키 하나를 판정하는 동안만 쓰고 비운다.
     var documentTail: String?
     private var tail: String?
+    /// documentTail과 함께 넣는 커서 위치(UTF-16)와 커서 바로 뒤 글자. 앱이 알려 주지 않으면 nil이다.
+    var documentCursor: Int?
+    var documentNext: Character?
+    private var cursor: Int?
+    private var next: Character?
+    /// 바꾸기 키로 커서 앞 한글 단어를 영문으로 돌렸을 때 그 단어의 시작 위치(UTF-16). 고치려고 돌린 것으로 보고,
+    /// 커서를 옮겨 고친 뒤 그 단어 끝에서 이어 친 글자는 앞 영문과 합쳐 판정한다. reset으로 지우지 않는다.
+    private(set) var editStart: Int?
+    /// 지금 단어를 바로 앞 단어에 이어 치기 시작했는지. 그 앞 글은 Sime이 이미 판정했으므로 합치지 않는다
+    /// (바꾸기 키로 친 그대로 확정하고 이어 친 Sime입력기).
+    private var tokenFollowsWord = false
 
     /// 쌓인 단어도 바로 앞 단어 기억도 없을 때 바꾸기 키가 커서 앞 단어를 찾으려고 읽는 글자 수(UTF-16)
     static let cursorWordLength = 64
@@ -138,7 +160,8 @@ final class AutoSwitchSession {
     /// documentTail로 읽을 글자 수(UTF-16). 쌓인 단어와 바로 앞 단어를 덮는다. 둘 다 없으면 커서 앞 단어를 덮는다.
     var tailLength: Int {
         guard !token.isEmpty || last != nil else { return Self.cursorWordLength }
-        var length = token.utf16.count
+        // 쌓인 단어 앞에 공백 없이 붙은 영문도 읽는다(frontMerge)
+        var length = token.isEmpty ? 0 : token.utf16.count + Self.cursorWordLength
         if let last {
             length = max(length, last.verdict.render(last.token).utf16.count + last.suffix.utf16.count)
         }
@@ -153,8 +176,24 @@ final class AutoSwitchSession {
     /// 미리보기가 떠 있는지만 보고 바뀔지 안다.
     /// tail은 미리보기를 그릴 때의 커서 앞 글이다. 방금 친 글자가 들어가기 전이어도 되고, 앱 글에 들어가지 않은
     /// 앞 키(idkssud의 i)는 빼고 보인다.
-    func preview(tail: String? = nil) -> String? {
+    func preview(tail: String? = nil, cursor: Int? = nil, next: Character? = nil) -> String? {
         guard !token.isEmpty, !holdsEnglish else { return nil }
+        if let tail, let last = token.last {
+            // 방금 친 글자는 아직 앱 글에 없을 수 있어 붙여 본다
+            let caughtUp = tail.hasSuffix(token)
+            let full = caughtUp ? tail : tail + String(last)
+            let at = caughtUp ? cursor : cursor.map { $0 + String(last).utf16.count }
+            switch frontMerge(tail: full, cursor: at, next: next) {
+            case let .merge(front):
+                let parsed = ParsedToken(front + token)
+                let verdict = detector.verdict(core: parsed.core)
+                return verdict.language == .korean ? verdict.render(parsed) : nil
+            case .insideEdit:
+                return nil
+            case .none:
+                break
+            }
+        }
         let parsed = ParsedToken(tail.map { Self.inserted(token, tail: $0) } ?? token)
         let verdict = detector.verdict(core: parsed.core)
         return verdict.language == .korean ? verdict.render(parsed) : nil
@@ -185,6 +224,10 @@ final class AutoSwitchSession {
     func handle(_ key: SessionKey) -> SessionAction {
         tail = documentTail
         documentTail = nil
+        cursor = documentCursor
+        documentCursor = nil
+        next = documentNext
+        documentNext = nil
         switch key {
         case let .character(ch, shift, time):
             settle()
@@ -193,6 +236,7 @@ final class AutoSwitchSession {
                 lastShiftedCharacterTime = shift ? time : nil
                 return action
             }
+            if token.isEmpty { tokenFollowsWord = last != nil }
             token.append(ch)
             last = nil
             lastShiftedCharacterTime = shift ? time : nil
@@ -270,25 +314,40 @@ final class AutoSwitchSession {
             if boundary.isSpace { last = nil }
             return .pass
         }
-        let typed = token
+        var front = ""
+        var insideEdit = false
+        if !cycle {
+            switch frontMerge(tail: tail, cursor: cursor, next: next) {
+            case let .merge(text):
+                front = text
+                editStart = nil
+                Log.shared.info("[Stats] merge")
+            case .insideEdit:
+                insideEdit = true
+            case .none:
+                editStart = nil
+            }
+        }
+        let typed = front + token
         let parsed = ParsedToken(typed)
+        let mergedOrder = front.isEmpty ? nil : self.mergedOrder(front: front, parsed: parsed)
 
         var verdict: TokenVerdict
         var flipIndex: Int?
         if case .flip = boundary {
-            let order = detector.flipOrder(core: parsed.core)
+            let order = mergedOrder ?? detector.flipOrder(core: parsed.core)
             guard let first = order.first, first.language == .korean else { return .consume }
             verdict = first
             flipIndex = 0
         } else if cycle {
             verdict = detector.next(after: holdsEnglish ? .english : detector.verdict(core: parsed.core), core: parsed.core)
         } else {
-            verdict = holdsEnglish ? .english : detector.verdict(core: parsed.core)
+            verdict = holdsEnglish || insideEdit ? .english : detector.verdict(core: parsed.core)
         }
 
         token = ""
         last = boundary.keepsWord
-            ? Committed(token: parsed, verdict: verdict, suffix: boundary.suffix, flipIndex: flipIndex)
+            ? Committed(token: parsed, verdict: verdict, suffix: boundary.suffix, flipIndex: flipIndex, order: mergedOrder)
             : nil
 
         let (delete, insert) = Self.difference(from: typed, to: verdict.render(parsed))
@@ -298,6 +357,37 @@ final class AutoSwitchSession {
         }
         if !boundary.suffix.isEmpty { return .rewrite(delete: delete, insert: insert + boundary.suffix, then: nil) }
         return .rewrite(delete: delete, insert: insert, then: boundary.then())
+    }
+
+    /// 끊긴 뒤(커서 이동, 클릭, 명령 키 뒤) 이어 친 단어 앞에 공백 없이 붙은 영문 글자를 앱 글에서 찾아 합칠지 정한다.
+    /// 고치려고 영문으로 돌린 단어(editStart)에 이어 쳤거나, 이어 친 글자만으로는 영문인데 합치면 한글로 읽힐 때만
+    /// 합친다. 그래서 영문으로 둔 단어 뒤에 한글을 이어 친 것(API를, hello안녕)은 그대로다.
+    /// 커서 뒤에 글자가 붙어 있으면(단어 중간) 합치지 않는다. 앞쪽만 바꾸면 단어가 쪼개진다.
+    func frontMerge(tail: String?, cursor: Int?, next: Character?) -> FrontMerge {
+        guard let tail, !holdsEnglish, let first = token.first, first.isASCII, first.isLetter,
+              tail.hasSuffix(token) else { return .none }
+        let body = tail.dropLast(token.count)
+        let run = body.reversed().prefix { $0.isASCII && $0.isLetter }
+        guard !run.isEmpty else { return .none }
+        // 끊을 곳 없이 읽은 글이 꽉 찼으면 앞 영문의 중간부터 읽었을 수 있다
+        if run.count == body.count, tail.utf16.count >= Self.cursorWordLength { return .none }
+        let front = String(run.reversed())
+        let anchored = editStart != nil && cursor.map { $0 - token.utf16.count - front.utf16.count } == editStart
+        let midWord = next.map { $0.isLetter || $0.isNumber } ?? false
+        if anchored, midWord { return .insideEdit }
+        guard !midWord, anchored || !tokenFollowsWord else { return .none }
+        guard detector.verdict(core: ParsedToken(front + token).core).language == .korean else { return .none }
+        guard anchored || detector.verdict(core: ParsedToken(token).core).language == .english else { return .none }
+        return .merge(front)
+    }
+
+    /// 앞 영문과 합친 단어의 바꾸기 차례: 합쳐 한글, 앞만 영문으로 남긴 것, 그 뒤 flipOrder.
+    private func mergedOrder(front: String, parsed: ParsedToken) -> [TokenVerdict] {
+        var head = [detector.verdict(core: parsed.core)]
+        let back = detector.verdict(core: ParsedToken(token).core)
+        if back.language == .korean { head.append(.korean(back.hangul, keep: front.count + back.keep)) }
+        var seen = Set<String>()
+        return (head + detector.flipOrder(core: parsed.core)).filter { seen.insert($0.render(parsed)).inserted }
     }
 
     /// 커서 앞 글에 친 단어가 덜 들어간 꼴인지. Emacs는 키를 받고 조금 뒤에 글을 넣어, 바쁠 때 단어를 끝낸 키를
@@ -397,6 +487,10 @@ final class AutoSwitchSession {
         let next = order[index]
         let (delete, insert) = Self.difference(from: found.word + found.suffix, to: next.render(parsed) + found.suffix)
         guard delete > 0 || !insert.isEmpty else { return .consume }
+        // 한글을 영문으로 돌린 것은 고치려는 것으로 보고 단어 시작 위치를 기억한다
+        if next == .english, parsed.leading + parsed.core + parsed.trailing != found.word, let cursor {
+            editStart = cursor - found.suffix.utf16.count - found.word.utf16.count
+        }
         Log.shared.debug("[AutoSwitch] 커서 앞 단어를 바꿈 length=(found.word.count) index=(index)/(order.count)")
         last = Committed(token: parsed, verdict: next, suffix: found.suffix, flipIndex: index)
         return .rewrite(delete: delete, insert: insert, then: nil)
@@ -411,7 +505,7 @@ final class AutoSwitchSession {
     /// 끝낸 바로 뒤 바꾸기 키: 바꾸기 차례를 돈다. 아직 누르지 않은 영문 단어는 첫 한글 후보부터,
     /// 한글로 바꾼 단어는 그다음 자리(친 그대로)부터 간다.
     private func flip(_ committed: Committed) -> SessionAction {
-        let order = detector.flipOrder(core: committed.token.core)
+        let order = committed.order ?? detector.flipOrder(core: committed.token.core)
         guard order.count > 1 else { return .consume }
         let index = committed.flipIndex
             ?? (committed.verdict.language == .english ? -1 : order.firstIndex(of: committed.verdict) ?? -1)
@@ -431,7 +525,7 @@ final class AutoSwitchSession {
         }
         let (delete, insert) = Self.difference(from: current + suffix, to: next.render(committed.token) + suffix)
         guard delete > 0 || !insert.isEmpty else { return nil }
-        last = Committed(token: committed.token, verdict: next, suffix: suffix, flipIndex: flipIndex)
+        last = Committed(token: committed.token, verdict: next, suffix: suffix, flipIndex: flipIndex, order: committed.order)
         return .rewrite(delete: delete, insert: insert, then: nil)
     }
 
