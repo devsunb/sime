@@ -642,7 +642,7 @@ open class SimeInputController: IMKInputController {
         guard let wait = boundaryWait, wait.synced else { return }
         if UserWordFiles.shared.refresh() { autoSwitch.detector.lists = AutoSwitchLists.current() }
         holdFirstWord(wait.sender)
-        autoSwitch.documentTail = documentTail(wait.sender)
+        prepareDocument(wait.sender)
         let waited = Date().timeIntervalSince(wait.started)
         if autoSwitch.documentLags, waited < Self.boundaryWaitLimit {
             autoSwitch.documentTail = nil
@@ -689,8 +689,24 @@ open class SimeInputController: IMKInputController {
     /// 경계 키를 판정하기 전에 바뀐 단어 파일을 다시 읽고, 커서 앞 글과 첫 단어인지를 세션에 넣는다.
     private func prepareBoundary(_ sender: Any?) {
         if UserWordFiles.shared.refresh() { autoSwitch.detector.lists = AutoSwitchLists.current() }
-        autoSwitch.documentTail = documentTail(sender)
+        prepareDocument(sender)
         holdFirstWord(sender)
+    }
+
+    /// 커서 앞 글, 커서 위치, 커서 바로 뒤 글자를 세션에 넣는다. 위치와 뒤 글자는 끊긴 뒤 이어 친 단어를 앞 영문과
+    /// 합칠지 정할 때 쓴다.
+    private func prepareDocument(_ sender: Any?) {
+        autoSwitch.documentTail = documentTail(sender)
+        (autoSwitch.documentCursor, autoSwitch.documentNext) = cursorContext(sender)
+    }
+
+    /// 커서 위치(UTF-16)와 커서 바로 뒤 글자. 앱이 알려 주지 않으면 nil이다.
+    private func cursorContext(_ sender: Any?) -> (Int?, Character?) {
+        guard let client = sender as? IMKTextInput else { return (nil, nil) }
+        let selection = client.selectedRange()
+        guard selection.location != NSNotFound, selection.length == 0 else { return (nil, nil) }
+        let next = client.attributedSubstring(from: NSRange(location: selection.location, length: 1))?.string.first
+        return (selection.location, next)
     }
 
     /// 첫 단어를 명령으로 받는 앱에서, 입력 칸 맨 앞의 단어를 영문으로 둔다. 앱이 커서 위치를 알려 줘야 한다.
@@ -790,8 +806,12 @@ open class SimeInputController: IMKInputController {
     }
 
     private func updatePreview(_ sender: Any!) {
-        guard OptHandler.shared.previewEnabled, !rewriter.isBusy,
-              let client = sender as? IMKTextInput, let preview = autoSwitch.preview(tail: documentTail(sender)) else {
+        guard OptHandler.shared.previewEnabled, !rewriter.isBusy, let client = sender as? IMKTextInput else {
+            previewPanel.hide()
+            return
+        }
+        let (cursor, next) = cursorContext(sender)
+        guard let preview = autoSwitch.preview(tail: documentTail(sender), cursor: cursor, next: next) else {
             previewPanel.hide()
             return
         }
