@@ -132,8 +132,12 @@ final class AutoSwitchSession {
     var documentTail: String?
     private var tail: String?
 
-    /// documentTail로 읽을 글자 수(UTF-16). 쌓인 단어와 바로 앞 단어를 덮는다.
+    /// 쌓인 단어도 바로 앞 단어 기억도 없을 때 바꾸기 키가 커서 앞 단어를 찾으려고 읽는 글자 수(UTF-16)
+    static let cursorWordLength = 64
+
+    /// documentTail로 읽을 글자 수(UTF-16). 쌓인 단어와 바로 앞 단어를 덮는다. 둘 다 없으면 커서 앞 단어를 덮는다.
     var tailLength: Int {
+        guard !token.isEmpty || last != nil else { return Self.cursorWordLength }
         var length = token.utf16.count
         if let last {
             length = max(length, last.verdict.render(last.token).utf16.count + last.suffix.utf16.count)
@@ -229,7 +233,7 @@ final class AutoSwitchSession {
             lastShiftedCharacterTime = nil
             if !token.isEmpty { return commit(.flip, cycle: false) }
             if let last { return flip(last) }
-            return .consume
+            return flipBeforeCursor()
         case let .space(shift, time):
             let rollover = lastShiftedCharacterTime.map { time - $0 < Self.shiftRolloverInterval } ?? false
             lastShiftedCharacterTime = nil
@@ -355,6 +359,47 @@ final class AutoSwitchSession {
     static func ends(_ tail: String, with word: String, suffix: String) -> Bool {
         guard suffix == " " else { return tail.hasSuffix(word + suffix) }
         return !tail.isEmpty && tail.dropLast().hasSuffix(word)
+    }
+
+    /// 커서 앞 글 끝의 단어와 그 뒤 공백(없거나 하나). 단어는 공백, 줄바꿈, 괄호 뒤에서 시작한다.
+    /// 끊을 곳 없이 읽은 글이 꽉 찼으면 단어 중간부터 읽었을 수 있어 nil이다.
+    static func wordBeforeCursor(_ tail: String, requested: Int) -> (word: String, suffix: String)? {
+        var body = Substring(tail)
+        var suffix = ""
+        if body.last == " " {
+            body = body.dropLast()
+            suffix = " "
+        }
+        guard let end = body.last, !end.isWhitespace else { return nil }
+        let start = body.lastIndex { $0.isWhitespace || wordEndCharacters.contains($0) }
+        if start == nil, tail.utf16.count >= requested { return nil }
+        let word = start.map { body[body.index(after: $0)...] } ?? body
+        guard !word.isEmpty else { return nil }
+        return (String(word), suffix)
+    }
+
+    /// 치던 단어도 바로 앞 단어 기억도 없을 때(Enter, 방향키, 클릭 뒤) 바꾸기 키: 커서 바로 앞 단어를 앱 글에서
+    /// 읽어 바꾸기 차례의 다음 후보로 바꾼다. 한글은 친 키열로 되돌려 차례에서 지금 자리를 찾는다.
+    /// 그 뒤로는 끝낸 바로 뒤 단어처럼 바꾸기 키가 차례를 돌고, Backspace가 영문 단어를 다시 연다.
+    private func flipBeforeCursor() -> SessionAction {
+        guard let tail, let found = Self.wordBeforeCursor(tail, requested: Self.cursorWordLength) else { return .consume }
+        let parsed = ParsedToken(DubeolKeys.keys(for: found.word))
+        let order = detector.flipOrder(core: parsed.core)
+        let index: Int
+        if let current = order.firstIndex(where: { $0.render(parsed) == found.word }) {
+            index = (current + 1) % order.count
+        } else if let english = order.firstIndex(of: .english) {
+            // 어느 후보와도 다른 한글(다른 입력기로 친 글)이면 친 키열부터 보인다
+            index = english
+        } else {
+            return .consume
+        }
+        let next = order[index]
+        let (delete, insert) = Self.difference(from: found.word + found.suffix, to: next.render(parsed) + found.suffix)
+        guard delete > 0 || !insert.isEmpty else { return .consume }
+        Log.shared.debug("[AutoSwitch] 커서 앞 단어를 바꿈 length=(found.word.count) index=(index)/(order.count)")
+        last = Committed(token: parsed, verdict: next, suffix: found.suffix, flipIndex: index)
+        return .rewrite(delete: delete, insert: insert, then: nil)
     }
 
     /// 확정한 바로 뒤 Shift+Space: 다음 차례의 판정으로 바꾼다.
