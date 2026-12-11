@@ -149,6 +149,37 @@ def inflect(w):
     return forms
 
 
+def core_words(haneul_dir):
+    """흔한 낱말(기능어, 기술 약어, HaneulKeyboard 목록)과 그 굴절형"""
+    haneul = pathlib.Path(haneul_dir)
+    curated = set(read_words(haneul / 'english_common.txt')) | set(read_words(haneul / 'english_supplement.txt'))
+    core = set(SHORT_WORDS) | set(TECH_WORDS)
+    for w in curated:
+        core |= inflect(w)
+    return core
+
+
+def whole_word_list(core, particle_keys):
+    """영어 단어 가운데 끝이 조사 키와 같은 것(mark = ma + 가, leaks = le + 만). 조사 분리를 하지 않는다.
+
+    사전에는 굴절형이 없어(leak은 있고 leaks는 없다) 사전 낱말도 굴절형까지 본다. 다만 사전 낱말의
+    굴절형이 흔한 낱말 뒤에 조사를 붙인 꼴로도 읽히면(praus = pr + 면, tableaus = table + 면) 흔한 쪽인
+    조사 분리를 남긴다.
+    """
+    def ends_with_particle(w):
+        return any(w[i:] in particle_keys for i in range(1, len(w)))
+
+    whole = {w for w in core if ends_with_particle(w)}
+    for w in {x for x in read_words('/usr/share/dict/words') if len(x) >= 3}:
+        for form in inflect(w):
+            if form in whole or not ends_with_particle(form):
+                continue
+            if form != w and any(form[:i] in core and form[i:] in particle_keys for i in range(1, len(form))):
+                continue
+            whole.add(form)
+    return whole
+
+
 def korean_frequency(corpus_dir):
     freq = {}
     files = [p for p in pathlib.Path(corpus_dir).rglob('*') if p.suffix in ('.md', '.org', '.txt')
@@ -186,11 +217,7 @@ def main():
                     help='명령 이름을 모을 폴더. 여러 번 줄 수 있다. 주지 않으면 흔한 bin 폴더를 본다')
     args = ap.parse_args()
 
-    haneul = pathlib.Path(args.haneul_dir)
-    curated = set(read_words(haneul / 'english_common.txt')) | set(read_words(haneul / 'english_supplement.txt'))
-    core = set(SHORT_WORDS) | set(TECH_WORDS)
-    for w in curated:
-        core |= inflect(w)
+    core = core_words(args.haneul_dir)
     broad = {w for w in read_words('/usr/share/dict/words') if len(w) >= 4}
 
     freq = korean_frequency(args.korean_corpus)
@@ -240,12 +267,7 @@ def main():
             added_commands += 1
 
     particle_keys = {keys_of(p) for p in PARTICLES}
-
-    # 영어 단어 가운데 끝이 조사 키와 같은 것(mark = ma + 가). 조사 분리를 하지 않는다.
-    whole_words = set()
-    for w in core | {x for x in read_words('/usr/share/dict/words') if len(x) >= 3}:
-        if any(w[i:] in particle_keys for i in range(1, len(w))):
-            whole_words.add(w)
+    whole_words = whole_word_list(core, particle_keys)
 
     split_block = set()
     for tok in freq:
