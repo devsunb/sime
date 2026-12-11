@@ -9,6 +9,9 @@ import InputMethodKit
 /// 큐 뒤에 붙으므로, 지우기 뒤에 표시 키(F20)를 보내 두고 그 키가 돌아왔을 때 글을 넣는다.
 /// 그 사이에 들어온 사용자 키는 붙잡았다가 순서대로 다시 보낸다.
 final class KeystrokeRewriter {
+    /// 입력기가 꺼졌다 켜지면 표시 키가 다른 입력 컨트롤러에 올 수 있어, 컨트롤러들이 하나를 함께 쓴다.
+    static let shared = KeystrokeRewriter()
+
     static let backspaceKeyCode: CGKeyCode = 0x33
     static let returnKeyCode: CGKeyCode = 0x24
     static let tabKeyCode: CGKeyCode = 0x30
@@ -32,6 +35,9 @@ final class KeystrokeRewriter {
         let text: String
         let then: BoundaryKey?
         let client: IMKTextInput
+        let bundle: String?
+        /// 바꾸는 중에 입력기가 꺼졌다. 표시 키를 받은 입력 칸이 같은 앱이면 그 칸에 글을 넣는다.
+        var detached = false
         var queued: [QueuedKey]
         let generation: Int
     }
@@ -54,8 +60,8 @@ final class KeystrokeRewriter {
         }
         generation += 1
         let current = generation
-        pending = Pending(remainingBackspaces: deleteCount, text: text, then: then, client: client, queued: queued,
-                          generation: current)
+        pending = Pending(remainingBackspaces: deleteCount, text: text, then: then, client: client,
+                          bundle: client.bundleIdentifier(), queued: queued, generation: current)
         for _ in 0..<deleteCount { post(Self.backspaceKeyCode) }
         post(Self.sentinelKeyCode)
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.timeout(forDeleting: deleteCount)) { [weak self] in
@@ -64,7 +70,8 @@ final class KeystrokeRewriter {
     }
 
     /// 바꾸는 중이면 이 이벤트를 먹을지(true) 앱에 넘길지(false)를 돌려주고, 바꾸는 중이 아니면 nil을 돌려준다.
-    func intercept(_ event: NSEvent) -> Bool? {
+    /// client는 이 이벤트를 받은 입력 칸이다.
+    func intercept(_ event: NSEvent, client: IMKTextInput?) -> Bool? {
         guard var current = pending else {
             // 멈춘 바꾸기의 표시 키가 늦게 와도 앱에 넘기지 않는다. Emacs는 F20을 잘라 내기(clipboard-kill-region)로 쓴다
             guard event.type == .keyDown, CGKeyCode(event.keyCode) == Self.sentinelKeyCode else { return nil }
@@ -87,7 +94,18 @@ final class KeystrokeRewriter {
             if current.remainingBackspaces > 0 {
                 Log.shared.error("[AutoSwitch] 지우기 \(current.remainingBackspaces)개가 돌아오지 않은 채 표시 키가 옴")
             }
-            finish(text: current.text, then: current.then, client: current.client, queued: current.queued)
+            guard current.detached else {
+                finish(text: current.text, then: current.then, client: current.client, queued: current.queued)
+                return true
+            }
+            let bundle = client?.bundleIdentifier()
+            guard let client, let expected = current.bundle, bundle == expected else {
+                Log.shared.error("[AutoSwitch] 바꾸는 중에 입력기가 꺼진 뒤 다른 앱(\(bundle ?? "nil"))에서 표시 키가 와 글을 넣지 않음")
+                replay(current.queued)
+                return true
+            }
+            Log.shared.info("[Stats] reattach client=\(expected)")
+            finish(text: current.text, then: current.then, client: client, queued: current.queued)
             return true
         }
         guard current.queued.count < Self.maxQueued else {
@@ -100,10 +118,12 @@ final class KeystrokeRewriter {
         return true
     }
 
-    func cancel() {
-        guard pending != nil else { return }
-        Log.shared.error("[AutoSwitch] 입력기가 꺼져 바꾸기를 멈춤")
-        abort()
+    /// 입력기가 꺼져도 바꾸기를 멈추지 않는다. 지우기는 이미 앱에 보냈으므로, 멈추면 영문만 지워지고 한글은
+    /// 들어가지 않는다. Slack처럼 지우는 사이에 입력기를 껐다 켜는 앱이 있다. 표시 키가 끝내 오지 않으면 expire가 멈춘다.
+    func detach() {
+        guard pending != nil, pending?.detached == false else { return }
+        pending?.detached = true
+        Log.shared.debug("[AutoSwitch] 바꾸는 중에 입력기가 꺼짐, 표시 키를 기다림")
     }
 
     private func finish(text: String, then: BoundaryKey?, client: IMKTextInput, queued: [QueuedKey]) {
@@ -161,7 +181,14 @@ final class KeystrokeRewriter {
         return true
     }
 
+    /// 키 이벤트를 보내는 곳. 테스트는 시스템에 키를 보내지 않도록 바꾼다.
+    var poster: (CGKeyCode, CGEventFlags, Int64) -> Void = KeystrokeRewriter.postEvent
+
     private func post(_ keyCode: CGKeyCode, flags: CGEventFlags = [], marker: Int64 = KeystrokeRewriter.marker) {
+        poster(keyCode, flags, marker)
+    }
+
+    private static func postEvent(_ keyCode: CGKeyCode, flags: CGEventFlags, marker: Int64) {
         let source = CGEventSource(stateID: .privateState)
         for down in [true, false] {
             guard let event = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: down) else {

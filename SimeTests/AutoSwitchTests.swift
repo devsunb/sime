@@ -1,3 +1,4 @@
+import InputMethodKit
 import XCTest
 
 final class AutoSwitchDetectorTests: XCTestCase {
@@ -742,12 +743,88 @@ final class KeystrokeRewriterTests: XCTestCase {
 
     func testLateSentinelIsEatenWhenIdle() {
         let rewriter = KeystrokeRewriter()
-        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode)), true)
+        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode), client: nil), true)
     }
 
     func testOtherKeysPassWhenIdle() {
         let rewriter = KeystrokeRewriter()
-        XCTAssertNil(rewriter.intercept(keyDown(0x00)))
-        XCTAssertNil(rewriter.intercept(keyDown(KeystrokeRewriter.backspaceKeyCode)))
+        XCTAssertNil(rewriter.intercept(keyDown(0x00), client: nil))
+        XCTAssertNil(rewriter.intercept(keyDown(KeystrokeRewriter.backspaceKeyCode), client: nil))
     }
+
+    private func rewriter() -> (KeystrokeRewriter, () -> [CGKeyCode]) {
+        let rewriter = KeystrokeRewriter()
+        var posted: [CGKeyCode] = []
+        rewriter.poster = { keyCode, _, _ in posted.append(keyCode) }
+        return (rewriter, { posted })
+    }
+
+    /// 지우는 사이에 입력기가 꺼졌다 켜져도(Slack) 같은 앱의 새 입력 칸에 한글을 넣는다
+    func testDetachedRewriteInsertsIntoSameAppClient() {
+        let (rewriter, _) = rewriter()
+        let old = FakeClient(bundle: "com.example.chat")
+        let new = FakeClient(bundle: "com.example.chat")
+        rewriter.start(deleteCount: 2, text: "안녕", then: nil, client: old)
+        rewriter.detach()
+        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.backspaceKeyCode), client: new), false)
+        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.backspaceKeyCode), client: new), false)
+        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode), client: new), true)
+        XCTAssertEqual(new.inserted, ["안녕"])
+        XCTAssertEqual(old.inserted, [])
+        XCTAssertFalse(rewriter.isBusy)
+    }
+
+    /// 바꾸는 사이에 다른 앱으로 옮겨 갔으면 그 앱에 한글을 넣지 않고, 붙잡은 키는 다시 보낸다
+    func testDetachedRewriteSkipsOtherApp() {
+        let (rewriter, posted) = rewriter()
+        let old = FakeClient(bundle: "com.example.chat")
+        let other = FakeClient(bundle: "com.example.editor")
+        rewriter.start(deleteCount: 1, text: "안녕", then: nil, client: old)
+        rewriter.detach()
+        XCTAssertEqual(rewriter.intercept(keyDown(0x00), client: other), true)
+        let before = posted().count
+        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode), client: other), true)
+        XCTAssertEqual(other.inserted, [])
+        XCTAssertEqual(old.inserted, [])
+        XCTAssertEqual(Array(posted().dropFirst(before)), [0x00])
+        XCTAssertFalse(rewriter.isBusy)
+    }
+
+    /// 입력기가 꺼지지 않았으면 바꾸기를 시작한 입력 칸에 넣는다
+    func testRewriteInsertsIntoStartingClient() {
+        let (rewriter, posted) = rewriter()
+        let client = FakeClient(bundle: "com.example.chat")
+        rewriter.start(deleteCount: 1, text: "관", then: nil, client: client)
+        XCTAssertEqual(posted(), [KeystrokeRewriter.backspaceKeyCode, KeystrokeRewriter.sentinelKeyCode])
+        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.backspaceKeyCode), client: nil), false)
+        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode), client: nil), true)
+        XCTAssertEqual(client.inserted, ["관"])
+    }
+}
+
+/// 글을 받기만 하는 입력 칸
+private final class FakeClient: NSObject, IMKTextInput {
+    let bundle: String
+    var inserted: [String] = []
+    init(bundle: String) { self.bundle = bundle }
+    func insertText(_ string: Any!, replacementRange: NSRange) { inserted.append(string as? String ?? "") }
+    func setMarkedText(_ string: Any!, selectionRange: NSRange, replacementRange: NSRange) {}
+    func selectedRange() -> NSRange { NSRange(location: NSNotFound, length: 0) }
+    func markedRange() -> NSRange { NSRange(location: NSNotFound, length: 0) }
+    func attributedSubstring(from range: NSRange) -> NSAttributedString! { nil }
+    func length() -> Int { 0 }
+    func characterIndex(for point: NSPoint, tracking mappingMode: IMKLocationToOffsetMappingMode,
+                        inMarkedRange: UnsafeMutablePointer<ObjCBool>!) -> Int { 0 }
+    func attributes(forCharacterIndex index: Int, lineHeightRectangle lineRect: UnsafeMutablePointer<NSRect>!)
+        -> [AnyHashable: Any]! { [:] }
+    func validAttributesForMarkedText() -> [Any]! { [] }
+    func overrideKeyboard(withKeyboardNamed keyboardUniqueName: String!) {}
+    func selectMode(_ modeIdentifier: String!) {}
+    func supportsUnicode() -> Bool { true }
+    func bundleIdentifier() -> String! { bundle }
+    func windowLevel() -> CGWindowLevel { 0 }
+    func supportsProperty(_ property: TSMDocumentPropertyTag) -> Bool { false }
+    func uniqueClientIdentifierString() -> String! { bundle }
+    func string(from range: NSRange, actualRange: NSRangePointer!) -> String! { nil }
+    func firstRect(forCharacterRange aRange: NSRange, actualRange: NSRangePointer!) -> NSRect { .zero }
 }

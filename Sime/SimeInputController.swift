@@ -80,7 +80,7 @@ open class SimeInputController: IMKInputController {
     private var keyUpMonitor: Any?
 
     private lazy var autoSwitch = AutoSwitchSession(detector: AutoSwitchDetector(lists: .builtin))
-    private let rewriter = KeystrokeRewriter()
+    private var rewriter: KeystrokeRewriter { KeystrokeRewriter.shared }
 
     /// 단어를 끝낸 키를 받았는데 앱 글에 친 단어가 덜 들어갔을 때(바쁜 Emacs) 붙잡아 둔 키와 그 뒤에 친 키.
     /// 이벤트 탭에서 붙잡은 키는 앱이 앞서 친 키를 입력기에 다 넘길 때까지(synced) 판정하지 않는다.
@@ -341,7 +341,7 @@ open class SimeInputController: IMKInputController {
     override open func deactivateServer(_ sender: Any!) {
         super.deactivateServer(sender)
         flushBoundaryWait("deactivate")
-        rewriter.cancel()
+        rewriter.detach()
         resetAutoSwitch("deactivate")
         hangul.flush()
         updateDisplay(sender)
@@ -534,7 +534,7 @@ open class SimeInputController: IMKInputController {
     }
 
     private func handleAutoSwitch(_ event: NSEvent, _ sender: Any!) -> Bool {
-        if let consumed = rewriter.intercept(event) { return consumed }
+        if let consumed = rewriter.intercept(event, client: sender as? IMKTextInput) { return consumed }
         // 입력기에 온 이벤트에서는 Sime이 붙인 표시를 읽을 수 없어 키 코드로 가른다(바꾸기의 표시 키 F20과 같다)
         if event.type == .keyDown, rewriter.takePassThrough(CGKeyCode(event.keyCode)) { return false }
         if event.type == .keyDown, CGKeyCode(event.keyCode) == KeystrokeRewriter.syncKeyCode {
