@@ -230,6 +230,78 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(session.tailLength, AutoSwitchSession.cursorWordLength)
     }
 
+    /// 끊긴 뒤 이어 친 글자만으로는 깨지는데 앞 영문과 합치면 한글이면 합친다
+    func testMergesFrontWhenTypedPartBreaks() {
+        type("ud")
+        // 미리보기는 방금 친 글자가 아직 앱 글에 없어도 합친 글을 보인다
+        XCTAssertEqual(session.preview(tail: "x dkssu", cursor: 7), "안녕")
+        XCTAssertNil(session.preview(tail: "x dkssu", cursor: 7, next: "x"))
+        session.documentTail = "x dkssud"
+        session.documentCursor = 8
+        XCTAssertEqual(space(), .rewrite(delete: 6, insert: "안녕 ", then: nil))
+    }
+
+    /// 이어 친 글자만으로 한글이면 앞 영문은 그대로 둔다
+    func testKeepsEnglishFrontWhenTypedPartIsKorean() {
+        type("fmf")
+        session.documentTail = "x APIfmf"
+        XCTAssertEqual(space(), .rewrite(delete: 3, insert: "를 ", then: nil))
+    }
+
+    /// 커서 뒤에 글자가 붙어 있으면 합치지 않는다
+    func testDoesNotMergeInsideWord() {
+        type("ud")
+        session.documentTail = "x dkssud"
+        session.documentNext = "x"
+        XCTAssertEqual(space(), .pass)
+    }
+
+    /// 바꾸기 키로 영문으로 돌린 단어를 고친 뒤 끝에서 이어 친 글자는 한글이 되어도 앞과 합치고,
+    /// 바꾸기 키로 앞만 영문으로 남길 수 있다
+    func testMergesEditedWordAndFlipsToKeepFront() {
+        session.documentTail = "오늘 안녕하세오"
+        session.documentCursor = 8
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 5, insert: "dkssudgktpdh", then: nil))
+        XCTAssertEqual(session.editStart, 3)
+        XCTAssertEqual(session.handle(.reset), .pass)
+        type("gktpdy")
+        session.documentTail = "오늘 dkssudgktpdy"
+        session.documentCursor = 15
+        XCTAssertEqual(space(), .rewrite(delete: 12, insert: "안녕하세요 ", then: nil))
+        XCTAssertNil(session.editStart)
+        session.documentTail = "오늘 안녕하세요 "
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 6, insert: "dkssud하세요 ", then: nil))
+        session.documentTail = "오늘 dkssud하세요 "
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 4, insert: "gktpdy ", then: nil))
+    }
+
+    /// 영문으로 돌린 단어 중간에서 친 글자는 판정하지 않고, 단어 시작 위치도 잊지 않는다
+    func testTypingInsideEditedWordStaysEnglish() {
+        session.documentTail = "오늘 안녕하세오"
+        session.documentCursor = 8
+        _ = session.handle(.flip)
+        XCTAssertEqual(session.handle(.reset), .pass)
+        type("tp")
+        session.documentTail = "오늘 dkssudgktp"
+        session.documentCursor = 13
+        session.documentNext = "d"
+        XCTAssertEqual(session.handle(.move(0x7C, [])), .pass)
+        XCTAssertEqual(session.editStart, 3)
+    }
+
+    /// 영문으로 돌리지 않은 다른 자리의 단어를 판정하면 단어 시작 위치를 잊는다
+    func testEditStartIsForgottenElsewhere() {
+        session.documentTail = "오늘 안녕하세오"
+        session.documentCursor = 8
+        _ = session.handle(.flip)
+        XCTAssertEqual(session.handle(.reset), .pass)
+        type("dkssud")
+        session.documentTail = "end dkssud"
+        session.documentCursor = 40
+        XCTAssertEqual(space(), .rewrite(delete: 6, insert: "안녕 ", then: nil))
+        XCTAssertNil(session.editStart)
+    }
+
     func testConvertsOnSpace() {
         type("dkssud")
         XCTAssertEqual(space(), .rewrite(delete: 6, insert: "안녕 ", then: nil))
