@@ -27,10 +27,15 @@ final class Log: NSObject {
     private override init() {
         self.defaults = UserDefaults(suiteName: Log.suiteName) ?? UserDefaults.standard
 
-        let logsDir = fileManager.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library")
-            .appendingPathComponent("Logs")
-        logFile = logsDir.appendingPathComponent("Sime.log")
+        // 테스트는 임시 폴더에 써서, 실제 로그의 [Stats] 줄에 테스트가 섞이지 않게 한다
+        if NSClassFromString("XCTestCase") != nil {
+            logFile = fileManager.temporaryDirectory.appendingPathComponent("Sime-tests.log")
+        } else {
+            logFile = fileManager.homeDirectoryForCurrentUser
+                .appendingPathComponent("Library")
+                .appendingPathComponent("Logs")
+                .appendingPathComponent("Sime.log")
+        }
 
         dateFormatter = DateFormatter()
         dateFormatter.dateFormat = "[yyyy-MM-dd HH:mm:ss.SSS] "
