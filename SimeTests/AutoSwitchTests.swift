@@ -2,6 +2,19 @@ import InputMethodKit
 import XCTest
 
 final class AutoSwitchDetectorTests: XCTestCase {
+    func testDubeolKeysReverseHangul() {
+        XCTAssertEqual(DubeolKeys.keys(for: "안녕하세요"), "dkssudgktpdy")
+        XCTAssertEqual(DubeolKeys.keys(for: "깎았다"), "RkRdkTek")
+        XCTAssertEqual(DubeolKeys.keys(for: "괜찮아"), "rhoscksgdk")
+        XCTAssertEqual(DubeolKeys.keys(for: "github에"), "githubdp")
+        XCTAssertEqual(DubeolKeys.keys(for: "ㅋㅋ"), "zz")
+        let detector = AutoSwitchDetector(lists: .builtin)
+        for word in ["안녕하세요", "깎았다", "괜찮아", "읽었습니다", "의사", "github에", "ㅋㅋ"] {
+            let parsed = ParsedToken(DubeolKeys.keys(for: word))
+            let texts = detector.flipOrder(core: parsed.core).map { $0.render(parsed) }
+            XCTAssertTrue(texts.contains(word), "\(word): \(texts)")
+        }
+    }
     private var detector: AutoSwitchDetector!
 
     override func setUp() {
@@ -183,6 +196,38 @@ final class AutoSwitchSessionTests: XCTestCase {
 
     private func space(shift: Bool = false, at time: TimeInterval = 10) -> SessionAction {
         session.handle(.space(shift: shift, time: time))
+    }
+
+    /// 바꿀 단어가 없으면 커서 앞 한글 단어를 친 키열로 돌리고, 고친 뒤 Space로 다시 한글로 바꾼다
+    func testFlipWithoutWordFlipsHangulBeforeCursor() {
+        session.documentTail = "오늘 안녕하세오 "
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 6, insert: "dkssudgktpdh ", then: nil))
+        XCTAssertEqual(session.handle(.backspace), .pass)
+        XCTAssertEqual(session.handle(.backspace), .pass)
+        type("y")
+        XCTAssertEqual(space(), .rewrite(delete: 12, insert: "안녕하세요 ", then: nil))
+    }
+
+    /// 커서 앞 영문 단어는 한글 후보로 바꾸고, 다시 누르면 차례를 돈다
+    func testFlipWithoutWordFlipsEnglishBeforeCursor() {
+        session.documentTail = "x rhks"
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 4, insert: "관", then: nil))
+        session.documentTail = "x 관"
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 1, insert: "rhks", then: nil))
+        session.documentTail = "(dkssud"
+        session.reset()
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 6, insert: "안녕", then: nil))
+    }
+
+    /// 커서 바로 앞(공백 하나까지)에 단어가 없거나 단어 중간부터 읽었을 수 있으면 바꾸지 않는다
+    func testFlipWithoutWordNeedsWordRightBeforeCursor() {
+        for tail in ["안녕\n", "안녕  ", "", "안녕)", String(repeating: "a", count: AutoSwitchSession.cursorWordLength)] {
+            session.documentTail = tail
+            XCTAssertEqual(session.handle(.flip), .consume, tail)
+        }
+        session.documentTail = nil
+        XCTAssertEqual(session.handle(.flip), .consume)
+        XCTAssertEqual(session.tailLength, AutoSwitchSession.cursorWordLength)
     }
 
     func testConvertsOnSpace() {

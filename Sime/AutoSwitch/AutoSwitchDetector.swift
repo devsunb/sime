@@ -46,6 +46,41 @@ struct ParsedToken: Equatable {
     }
 }
 
+// MARK: - DubeolKeys
+
+/// 한글을 두벌식 키열로 되돌린다(안녕 -> dkssud). 바꾸기 키가 앱 글의 한글 단어를 친 키로 돌릴 때 쓴다.
+/// 한글이 아닌 글자는 그대로 둔다.
+enum DubeolKeys {
+    private static let choseong = ["r", "R", "s", "e", "E", "f", "a", "q", "Q", "t", "T", "d", "w", "W", "c", "z", "x",
+                                   "v", "g"]
+    private static let jungseong = ["k", "o", "i", "O", "j", "p", "u", "P", "h", "hk", "ho", "hl", "y", "n", "nj", "np",
+                                    "nl", "b", "m", "ml", "l"]
+    private static let jongseong = ["", "r", "R", "rt", "s", "sw", "sg", "e", "f", "fr", "fa", "fq", "ft", "fx", "fv",
+                                    "fg", "a", "q", "qt", "t", "T", "d", "w", "c", "z", "x", "v", "g"]
+    /// 호환 자모 ㄱ(U+3131)부터 ㅣ(U+3163)까지
+    private static let jamo = ["r", "R", "rt", "s", "sw", "sg", "e", "E", "f", "fr", "fa", "fq", "ft", "fx", "fv", "fg",
+                               "a", "q", "Q", "qt", "t", "T", "d", "w", "W", "c", "z", "x", "v", "g",
+                               "k", "o", "i", "O", "j", "p", "u", "P", "h", "hk", "ho", "hl", "y", "n", "nj", "np",
+                               "nl", "b", "m", "ml", "l"]
+
+    static func keys(for text: String) -> String {
+        var keys = ""
+        for scalar in text.unicodeScalars {
+            let value = Int(scalar.value)
+            switch value {
+            case 0xAC00...0xD7A3:
+                let index = value - 0xAC00
+                keys += choseong[index / 588] + jungseong[index % 588 / 28] + jongseong[index % 28]
+            case 0x3131...0x3163:
+                keys += jamo[value - 0x3131]
+            default:
+                keys.unicodeScalars.append(scalar)
+            }
+        }
+        return keys
+    }
+}
+
 // MARK: - DubeolComposer
 
 /// 키열을 Sime 두벌식 오토마타로 조합한다.
