@@ -95,6 +95,16 @@ final class AutoSwitchDetectorTests: XCTestCase {
         XCTAssertEqual(verdict("ask"), .english)
     }
 
+    func testInflectedEnglishWordsAreNotSplit() {
+        // 사전에 없는 굴절형도 영어로 본다(leaks = le + 만이 아니다)
+        for word in ["leaks", "tweaks", "streaks", "organisms"] {
+            XCTAssertEqual(verdict(word), .english, word)
+        }
+        // 흔한 낱말 뒤 조사로도 읽히는 드문 굴절형(praus, tableaus)은 조사로 나눈다
+        XCTAssertEqual(verdict("PRaus"), .korean("면", keep: 2))
+        XCTAssertEqual(verdict("tableaus"), .korean("면", keep: 5))
+    }
+
     func testShiftRolloverInsideWord() {
         XCTAssertEqual(verdict("TKfkd"), .korean("싸랑"))
         XCTAssertEqual(verdict("goTDj"), .korean("했어"))
