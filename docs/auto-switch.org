@@ -208,3 +208,5 @@ Emacs evil: 명령 state의 =pre-command-hook=과 insert 진입, 종료에서 dr
 xcodebuild -project Sime.xcodeproj -scheme Sime -destination 'platform=macOS' -only-testing:SimeTests/AutoSwitchSessionTests -only-testing:SimeTests/AutoSwitchDetectorTests test | tail -1
 #+end_src
 기대: =** TEST SUCCEEDED **=
+- 테스트 대상은 파일 이름(AutoSwitchTests)이 아니라 클래스 이름으로 준다.
+  - 없는 이름을 주면 테스트를 하나도 돌리지 않고도 =** TEST SUCCEEDED **= 를 낸다.
