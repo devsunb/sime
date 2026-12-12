@@ -704,6 +704,10 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(space(), .rewrite(delete: 3, insert: "년 ", then: nil))
         type("1.5qns")
         XCTAssertEqual(space(), .rewrite(delete: 3, insert: "분 ", then: nil))
+        type("2~3dlf")
+        XCTAssertEqual(space(), .rewrite(delete: 3, insert: "일 ", then: nil))
+        type("2-3dlf")
+        XCTAssertEqual(space(), .rewrite(delete: 3, insert: "일 ", then: nil))
         for word in ["10am", "100ms", "3d", "64bit", "1st", "2fa"] {
             type(word)
             XCTAssertEqual(space(), .pass, word)

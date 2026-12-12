@@ -515,7 +515,7 @@ final class AutoSwitchDetector {
     static let autoPrefixSymbols: Set<Character> = ["+", "@", "#", "*", "&", "%", "^", "!", "?"]
 
     enum PrefixKind {
-        /// 숫자(사이의 소수점, 쉼표 포함): 1dmf -> 1을, 2024sus -> 2024년
+        /// 숫자(사이의 소수점, 쉼표, 범위의 ~와 - 포함): 1dmf -> 1을, 2024sus -> 2024년, 2~3dlf -> 2~3일
         case numeric
         /// autoPrefixSymbols: +enqjftlr -> +두벌식
         case symbols
@@ -535,7 +535,7 @@ final class AutoSwitchDetector {
         let suffix = String(chars[cut...])
         let kind: PrefixKind
         if prefix.first?.isNumber == true, prefix.last?.isNumber == true,
-           prefix.allSatisfy({ $0.isNumber || $0 == "." || $0 == "," }) {
+           prefix.allSatisfy({ $0.isNumber || ".,~-".contains($0) }) {
             kind = .numeric
         } else if prefix.allSatisfy({ autoPrefixSymbols.contains($0) }) {
             kind = .symbols
