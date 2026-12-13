@@ -11,7 +11,11 @@ final class BoundaryWaiter {
         var started: Date
         var synced: Bool
         let generation: Int
-        var queued: [KeystrokeRewriter.QueuedKey] = []
+        /// 기다리는 동안 앱이 넘겨 입력기에 온 키. 기다림이 시작될 때 이미 탭을 지난 키라, 탭이 붙잡은 키보다 먼저 쳤다.
+        var fromApp: [KeystrokeRewriter.QueuedKey] = []
+        var fromTap: [KeystrokeRewriter.QueuedKey] = []
+        /// 판정 뒤 다시 보낼 키. 친 차례다.
+        var queued: [KeystrokeRewriter.QueuedKey] { fromApp + fromTap }
     }
 
     /// 앱 글을 다시 읽는 간격과, 덜 들어간 채로 기다리는 최대 시간
@@ -37,6 +41,8 @@ final class BoundaryWaiter {
     var postSync: () -> Void = {}
     /// 앱 글을 다시 읽고, 친 단어가 아직 덜 들어갔으면 true
     var documentLags: (Any?) -> Bool = { _ in false }
+    /// 바꾸기(KeystrokeRewriter)가 진행 중인지
+    var rewriting: () -> Bool = { false }
     /// 덜 들어가 다시 읽기 전에 부른다
     var retry: () -> Void = {}
     /// 기다림이 끝나 판정할 때. caughtUp이 false면 시간이 다 되어 덜 들어간 글로 판정한다.
@@ -54,7 +60,7 @@ final class BoundaryWaiter {
     func tapKey(_ key: KeystrokeRewriter.QueuedKey) -> Bool {
         if isTyping(key) { typedSinceSync += 1 }
         guard wait != nil else { return false }
-        wait?.queued.append(key)
+        wait?.fromTap.append(key)
         return true
     }
 
@@ -63,7 +69,7 @@ final class BoundaryWaiter {
 
     /// 입력기 경로에서 받은 키를 붙잡는다(표시 키가 돌아온 뒤).
     func queue(_ key: KeystrokeRewriter.QueuedKey) {
-        wait?.queued.append(key)
+        wait?.fromApp.append(key)
     }
 
     /// 경계 키를 먹고 판정을 미룬다. synced가 false면(이벤트 탭) 표시 키를 보내 입력기에 돌아오기를 기다리고,
@@ -79,9 +85,19 @@ final class BoundaryWaiter {
             return
         }
         postSync()
+        armSyncTimeout(generation)
+    }
+
+    private func armSyncTimeout(_ generation: Int) {
         after(Self.syncLimit) { [weak self] in
             // 앞서 붙잡았다 판정을 마친 키의 타이머가 새로 붙잡은 키를 끝내지 않게 세대를 본다
             guard let self, let wait = self.wait, !wait.synced, wait.generation == generation else { return }
+            // 바꾸는 중이면 표시 키는 바꾸기가 붙잡았다가 끝난 뒤 다시 보낸다. 바꾸기는 제 시간 제한으로 끝난다.
+            if self.rewriting() {
+                Log.shared.debug("[AutoSwitch] 바꾸는 중이라 표시 키를 더 기다림")
+                self.armSyncTimeout(generation)
+                return
+            }
             // 표시 키를 돌려주지 않는 창을 찾도록 앱을 남긴다. 친 글은 남기지 않는다.
             Log.shared.info("[Stats] sync-timeout key=\(wait.original.keyCode) front=\(self.frontApp())")
             self.markSynced(sender: wait.sender)
@@ -114,6 +130,11 @@ final class BoundaryWaiter {
 
     private func poll() {
         guard let wait, wait.synced else { return }
+        // 바꾸기가 끝나야 앱 글이 정해지고, 그 전에 판정한 바꾸기는 시작하지 못한다
+        if rewriting() {
+            after(Self.interval) { [weak self] in self?.poll() }
+            return
+        }
         let lags = documentLags(wait.sender)
         let waited = now().timeIntervalSince(wait.started)
         if lags, waited < Self.limit {
