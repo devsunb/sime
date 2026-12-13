@@ -645,7 +645,9 @@ open class SimeInputController: IMKInputController {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.boundarySyncLimit) { [weak self] in
             // 앞서 붙잡았다 판정을 마친 키의 타이머가 새로 붙잡은 키를 끝내지 않게 세대를 본다
             guard let self, var wait = self.boundaryWait, !wait.synced, wait.generation == generation else { return }
-            Log.shared.info("[Stats] sync-timeout")
+            // 표시 키를 돌려주지 않는 창을 찾도록 앱을 남긴다. 친 글은 남기지 않는다.
+            let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "nil"
+            Log.shared.info("[Stats] sync-timeout key=\(wait.original.keyCode) front=\(front)")
             wait.synced = true
             wait.started = Date()
             self.boundaryWait = wait
