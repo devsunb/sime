@@ -1,5 +1,4 @@
 import XCTest
-@testable import Sime
 
 /// 동작 설명 문서(docs/auto-switch.html)에 넣을 장면을 실제 세션으로 돌려 JSON으로 쓴다.
 /// SIME_TRACE_OUT 환경 변수가 있을 때만 돈다(scripts/auto-switch-traces.sh).

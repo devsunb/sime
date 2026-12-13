@@ -124,7 +124,6 @@ nav code, .keys, .doc, .cycle code { font-family: ui-monospace, SFMono-Regular, 
    ]
   }
  ],
- "revision": "9040447",
  "scenes": [
   {
    "id": "auto",
@@ -1207,8 +1206,7 @@ document.getElementById('orders').replaceChildren(...data.orders.map(o => {
   return li;
 }));
 document.getElementById('source').textContent =
-  '장면 데이터는 실제 세션(AutoSwitchSession)으로 키를 쳐서 뽑았다. 엔진 커밋 ' + data.revision +
-  ', 사용자 단어 파일 없이 기본 목록만 쓴다.';
+  '장면 데이터는 실제 세션(AutoSwitchSession)으로 키를 쳐서 뽑았다. 사용자 단어 파일 없이 기본 목록만 쓴다.';
 render();
 </script>
 </body>

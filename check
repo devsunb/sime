@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# 커밋 전 검사. --full은 빈 DerivedData에서 빌드해, 지난 빌드가 남긴 모듈에 기대는 빌드를 잡는다.
+set -Eeuo pipefail
+cd "$(dirname "$0")"
+
+full=0
+[ "${1:-}" = --full ] && full=1
+fail() { echo "check: $*" >&2; exit 1; }
+
+# 테스트 대상은 앱 소스를 직접 컴파일한다. 앱 모듈을 import하면 빈 DerivedData에서 빌드가 깨진다.
+if grep -rnE '^[[:space:]]*(@testable[[:space:]]+)?import[[:space:]]+Sime\b' SimeTests; then
+  fail "SimeTests가 Sime 모듈을 import한다"
+fi
+
+dd=build/DerivedData
+traces="$(mktemp -t sime-check-traces)"
+log="$(mktemp -t sime-check-log)"
+results="$(mktemp -d -t sime-check-results)"
+cleanup() { rm -f "$traces"; rm -rf "$results"; }
+if [ "$full" = 1 ]; then
+  dd="$(mktemp -d -t sime-check-dd)"
+  cleanup() { rm -f "$traces"; rm -rf "$results" "$dd"; }
+fi
+trap cleanup EXIT
+
+# 장면 내보내기(AutoSwitchTraceExport)도 같은 실행에서 돌려 docs/auto-switch.html의 장면 데이터와 비교한다
+if ! TEST_RUNNER_SIME_TRACE_OUT="$traces" xcodebuild -project Sime.xcodeproj -scheme Sime \
+  -destination 'platform=macOS' -derivedDataPath "$dd" -resultBundlePath "$results/r.xcresult" test >"$log" 2>&1; then
+  grep -E "error:|failed|FAILED" "$log" | tail -30 >&2 || tail -30 "$log" >&2
+  fail "테스트 실패. 전체 로그: $log"
+fi
+passed="$(xcrun xcresulttool get test-results summary --path "$results/r.xcresult" |
+  python3 -I -c 'import json,sys; print(json.load(sys.stdin)["passedTests"])')"
+[ "$passed" -gt 0 ] || fail "통과한 테스트가 없다. 전체 로그: $log"
+grep -q "^Test case 'AutoSwitchTraceExport.*' passed" "$log" || fail "장면 내보내기가 돌지 않았다. 전체 로그: $log"
+
+python3 -I - "$traces" docs/auto-switch.html <<'EOF' || fail "docs/auto-switch.html의 장면이 지금 엔진과 다르다. scripts/auto-switch-traces.sh로 다시 뽑는다"
+import json, sys
+traces_path, html_path = sys.argv[1:]
+html = open(html_path, encoding="utf-8").read()
+start = '<script id="traces" type="application/json">'
+begin = html.index(start) + len(start)
+embedded = json.loads(html[begin:html.index("</script>", begin)])
+sys.exit(0 if embedded == json.load(open(traces_path, encoding="utf-8")) else 1)
+EOF
+
+rm -f "$log"
+echo "check: 통과 (테스트 $passed개, $SECONDS초)"

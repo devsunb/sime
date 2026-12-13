@@ -22,7 +22,9 @@ sh build.sh   # Release 빌드, 서명, ~/Library/Input Methods/Sime.app 에 설
 
 같은 인증서로 서명하므로 다시 빌드해도 손쉬운 사용 권한이 유지됨. 새 판으로 바꿀 때도 `sh build.sh`만 다시 실행함.
 
-테스트는 `xcodebuild -project Sime.xcodeproj -scheme Sime -destination 'platform=macOS' test`로 돌림.
+`build.sh`는 검사(`./check`)가 통과해야 빌드와 설치로 넘어가고, 어느 단계든 실패하면 설치된 Sime는 그대로 둠.
+
+검사는 `./check`로 돌림. 전체 테스트를 돌리고, 장면 페이지(`docs/auto-switch.html`)의 데이터가 지금 엔진과 같은지 봄. `./check --full`은 빈 DerivedData에서 빌드함.
 
 ### 2. 입력 소스 추가
 

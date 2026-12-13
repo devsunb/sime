@@ -11,12 +11,10 @@ TEST_RUNNER_SIME_TRACE_OUT="$out" xcodebuild -project Sime.xcodeproj -scheme Sim
   -only-testing:SimeTests/AutoSwitchTraceExport test >"$log" 2>&1 || { tail -30 "$log" >&2; exit 1; }
 [ -s "$out" ] || { echo "장면 데이터가 비었습니다: $out" >&2; exit 1; }
 
-revision="$(git log -1 --format=%h -- Sime)"
-python3 -I - "$out" docs/auto-switch.html "$revision" <<'EOF'
+python3 -I - "$out" docs/auto-switch.html <<'EOF'
 import json, sys
-data_path, html_path, revision = sys.argv[1:]
+data_path, html_path = sys.argv[1:]
 data = json.load(open(data_path, encoding="utf-8"))
-data["revision"] = revision
 text = json.dumps(data, ensure_ascii=False, indent=1, sort_keys=True).replace("</", "<\\/")
 html = open(html_path, encoding="utf-8").read()
 start = '<script id="traces" type="application/json">'
