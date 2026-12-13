@@ -872,6 +872,33 @@ final class KeystrokeRewriterTests: XCTestCase {
                          keyCode: UInt16(keyCode))!
     }
 
+    /// 다시 보낸 Opt+Left를 앱(Emacs)이 먼저 가져가도, 뒤에 친 그냥 Left는 세션에 간다
+    func testPassThroughMatchesModifiers() {
+        let (rewriter, _) = rewriter()
+        rewriter.passThrough(KeystrokeRewriter.QueuedKey(keyCode: 0x7B, flags: .maskAlternate))
+        XCTAssertFalse(rewriter.takePassThrough(0x7B, flags: []))
+        XCTAssertTrue(rewriter.takePassThrough(0x7B, flags: .maskAlternate))
+    }
+
+    /// 앞서 보낸 키가 입력기에 오지 않았어도 뒤에 보낸 키가 오면 알아보고, 앞의 것은 잊는다
+    func testPassThroughSkipsKeysThatNeverCame() {
+        let (rewriter, _) = rewriter()
+        rewriter.passThrough(KeystrokeRewriter.QueuedKey(keyCode: 0x7B, flags: .maskAlternate))
+        rewriter.passThrough(KeystrokeRewriter.QueuedKey(keyCode: 0x24, flags: []))
+        XCTAssertTrue(rewriter.takePassThrough(0x24, flags: []))
+        XCTAssertFalse(rewriter.takePassThrough(0x7B, flags: .maskAlternate))
+    }
+
+    /// 판정 기다림과 겹쳐 바꾸기가 둘이 되면, 뒤의 경계 키는 버리지 않고 보낸다
+    func testSecondRewriteStillSendsItsBoundaryKey() {
+        let (rewriter, posted) = rewriter()
+        let client = FakeClient(bundle: "com.example.chat")
+        rewriter.start(deleteCount: 1, text: "가", then: nil, client: client)
+        let before = posted().count
+        rewriter.start(deleteCount: 2, text: "안녕", then: .enter([]), client: client)
+        XCTAssertEqual(Array(posted().dropFirst(before)), [KeystrokeRewriter.returnKeyCode])
+    }
+
     func testLateSentinelIsEatenWhenIdle() {
         let rewriter = KeystrokeRewriter()
         XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode), client: nil), true)
