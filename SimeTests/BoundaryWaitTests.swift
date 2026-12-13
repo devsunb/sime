@@ -6,6 +6,7 @@ final class BoundaryWaitTests: XCTestCase {
     private var timers: [(at: Date, work: () -> Void)] = []
     private var waiter: BoundaryWaiter!
     private var lags = false
+    private var busy = false
     private var syncs = 0
     private var retries = 0
     private var finished: [(wait: BoundaryWaiter.Wait, caughtUp: Bool)] = []
@@ -18,6 +19,7 @@ final class BoundaryWaitTests: XCTestCase {
         clock = Date(timeIntervalSince1970: 0)
         timers = []
         lags = false
+        busy = false
         syncs = 0
         retries = 0
         finished = []
@@ -27,6 +29,7 @@ final class BoundaryWaitTests: XCTestCase {
         waiter.isTyping = { $0.keyCode != 0x24 }
         waiter.postSync = { [unowned self] in syncs += 1 }
         waiter.documentLags = { [unowned self] _ in lags }
+        waiter.rewriting = { [unowned self] in busy }
         waiter.retry = { [unowned self] in retries += 1 }
         waiter.finish = { [unowned self] wait, caughtUp in finished.append((wait, caughtUp)) }
     }
@@ -94,11 +97,10 @@ final class BoundaryWaitTests: XCTestCase {
         waiter.syncArrived(sender: nil)
         // 붙잡은 글자 키는 판정 뒤에 다시 보내므로 아직 입력기에 오지 않은 글자로 센다
         XCTAssertTrue(waiter.holdsTapBoundary)
-        waiter.queue(letter)
         lags = false
         advance(BoundaryWaiter.interval)
         XCTAssertEqual(finished.count, 1)
-        XCTAssertEqual(finished[0].wait.queued.map(\.keyCode), [0x00, 0x24, 0x00])
+        XCTAssertEqual(finished[0].wait.queued.map(\.keyCode), [0x00, 0x24])
     }
 
     func testLaggingDocumentIsReadAgainUntilLimit() {
@@ -139,6 +141,43 @@ final class BoundaryWaitTests: XCTestCase {
         XCTAssertTrue(waiter.isWaiting)
         advance(0.4)
         XCTAssertEqual(finished.count, 2)
+    }
+
+    /// 바꾸는 중에는 표시 키가 바꾸기의 큐에 들어가 바꾸기가 끝난 뒤에 돌아온다. 그 전에 판정하면 바꾸기가
+    /// 둘이 되어 뒤의 바꾸기(한글과 경계 키)를 버린다.
+    func testSyncTimeoutWaitsWhileRewriting() {
+        _ = waiter.tapKey(letter)
+        holdEnterFromTap()
+        busy = true
+        advance(BoundaryWaiter.syncLimit * 1.5)
+        XCTAssertTrue(finished.isEmpty)
+        busy = false
+        waiter.syncArrived(sender: nil)
+        XCTAssertEqual(finished.count, 1)
+        XCTAssertEqual(finished[0].caughtUp, true)
+    }
+
+    func testJudgingWaitsWhileRewriting() {
+        waiter.start(.enter([]), original: enter, sender: nil, synced: true)
+        busy = true
+        advance(BoundaryWaiter.limit * 2)
+        XCTAssertTrue(finished.isEmpty)
+        busy = false
+        advance(BoundaryWaiter.interval)
+        XCTAssertEqual(finished.count, 1)
+    }
+
+    /// 입력기 경로의 기다림에서 앱이 늦게 넘긴 키는 탭이 붙잡은 키보다 먼저 친 키다
+    func testKeysFromAppComeBeforeKeysHeldAtTap() {
+        let a = KeystrokeRewriter.QueuedKey(keyCode: 0x00, flags: [])
+        let b = KeystrokeRewriter.QueuedKey(keyCode: 0x0B, flags: [])
+        lags = true
+        waiter.start(.space(shift: false, time: 0), original: enter, sender: nil, synced: true)
+        XCTAssertTrue(waiter.tapKey(b))
+        waiter.queue(a)
+        lags = false
+        advance(BoundaryWaiter.interval)
+        XCTAssertEqual(finished.first?.wait.queued.map(\.keyCode), [0x00, 0x0B])
     }
 
     func testFlushEndsWaitWithoutJudging() {
