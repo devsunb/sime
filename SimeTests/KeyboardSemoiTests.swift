@@ -293,6 +293,10 @@ final class KeyboardSemoiTests: XCTestCase {
 
     // MARK: - Timing Threshold Tests
 
+    func testSettingsUseEmptiedTestDomain() {
+        XCTAssertEqual(OptHandler.suiteNameInUse, OptHandler.testSuiteName)
+    }
+
     func testInputDeltaThresholdDefault() {
         XCTAssertEqual(keyboard.timingManager.inputDeltaThreshold, 150)
     }

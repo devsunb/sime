@@ -17,6 +17,9 @@ final class OptHandler: NSObject {
     // MARK: - Constants
 
     private static let suiteName = "dev.sunb.inputmethod.sime"
+    /// 테스트는 이 도메인을 비우고 쓴다. 사람이 바꾼 설정과 지난 실행이 남긴 값이 테스트 결과를 바꾸지 않게 한다.
+    static let testSuiteName = "dev.sunb.inputmethod.sime.tests"
+    static let suiteNameInUse = NSClassFromString("XCTestCase") != nil ? testSuiteName : suiteName
 
     enum Keys {
         static let keyboard = "keyboard"
@@ -41,7 +44,10 @@ final class OptHandler: NSObject {
     // MARK: - Initialization
 
     private override init() {
-        defaults = UserDefaults(suiteName: OptHandler.suiteName) ?? UserDefaults.standard
+        if OptHandler.suiteNameInUse == OptHandler.testSuiteName {
+            UserDefaults.standard.removePersistentDomain(forName: OptHandler.testSuiteName)
+        }
+        defaults = UserDefaults(suiteName: OptHandler.suiteNameInUse) ?? UserDefaults.standard
         super.init()
 
         registerDefaults()
