@@ -32,7 +32,7 @@
   - 단어가 비었을 때 친 여는 괄호는 다음 단어의 앞 글자로 남는다(=(dkssud)= -> (안녕)).
   - =/=는 단어를 끝내지 않는다. 경로와 URL(=~/dl/fd=)이 조각마다 바뀌는 쪽이 한/영 같은 글보다 훨씬 흔하다.
   - 코드의 함수 호출도 괄호 앞에서 판정하므로, 한글로 읽히는 이름(=go(x)=)은 Space 앞에서처럼 바뀐다. 에디터 알림이 막지 않는 곳에서는 바꾸기 키로 되돌린다.
-- 위에서부터 차례로 묻고, 처음 "예"가 나온 곳에서 정한다.
+- 위에서부터 차례로 묻고, 처음 "예"가 나온 곳에서 정한다. 첫 칸(Shift)만 고친 뒤 이어 묻는다.
 - 핵심은 마지막 두 단계다.
   - 두벌식으로 조합해 낱자모가 남으면(hello) 영문이다.
   - 음절로 다 읽혀도 영어 목록에 있으면(the, git) 영문이다.
@@ -205,8 +205,7 @@ Emacs evil: 명령 state의 =pre-command-hook=과 insert 진입, 종료에서 dr
 
 ** 한영 자동 테스트를 돌린다
 #+begin_src sh :dir .. :eval never
-xcodebuild -project Sime.xcodeproj -scheme Sime -destination 'platform=macOS' -only-testing:SimeTests/AutoSwitchSessionTests -only-testing:SimeTests/AutoSwitchDetectorTests test | tail -1
+./check
 #+end_src
-기대: =** TEST SUCCEEDED **=
-- 테스트 대상은 파일 이름(AutoSwitchTests)이 아니라 클래스 이름으로 준다.
-  - 없는 이름을 주면 테스트를 하나도 돌리지 않고도 =** TEST SUCCEEDED **= 를 낸다.
+기대: =check: 통과 (테스트 N개, M초)=
+- 전체 테스트와 장면 데이터 비교를 함께 돌린다. 장면이 지금 엔진과 다르면 실패한다.

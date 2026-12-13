@@ -491,7 +491,7 @@ final class AutoSwitchSession {
         if next == .english, parsed.leading + parsed.core + parsed.trailing != found.word, let cursor {
             editStart = cursor - found.suffix.utf16.count - found.word.utf16.count
         }
-        Log.shared.debug("[AutoSwitch] 커서 앞 단어를 바꿈 length=(found.word.count) index=(index)/(order.count)")
+        Log.shared.debug("[AutoSwitch] 커서 앞 단어를 바꿈 length=\(found.word.count) index=\(index)/\(order.count)")
         last = Committed(token: parsed, verdict: next, suffix: found.suffix, flipIndex: index)
         return .rewrite(delete: delete, insert: insert, then: nil)
     }
