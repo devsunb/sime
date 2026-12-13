@@ -50,7 +50,9 @@ final class KeystrokeRewriter {
     /// queued는 이미 붙잡아 둔 사용자 키(경계 키를 기다리는 동안 친 키)다. 바꾼 뒤 차례대로 다시 보낸다.
     func start(deleteCount: Int, text: String, then: BoundaryKey?, client: IMKTextInput, queued: [QueuedKey] = []) {
         guard pending == nil else {
+            // 한글은 넣지 못해도 경계 키(Enter)는 잃지 않는다
             Log.shared.error("[AutoSwitch] 바꾸는 중에 다른 바꾸기가 들어옴")
+            postBoundary(then)
             replay(queued)
             return
         }
@@ -129,13 +131,17 @@ final class KeystrokeRewriter {
     private func finish(text: String, then: BoundaryKey?, client: IMKTextInput, queued: [QueuedKey]) {
         Log.shared.debug("[AutoSwitch] rewrite done insert=\(text.count) replay=\(queued.count)")
         client.insertText(text, replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
-        switch then {
+        postBoundary(then)
+        replay(queued)
+    }
+
+    private func postBoundary(_ key: BoundaryKey?) {
+        switch key {
         case let .enter(modifiers): post(Self.returnKeyCode, flags: Self.flags(modifiers))
         case let .tab(modifiers): post(Self.tabKeyCode, flags: Self.flags(modifiers))
         case let .move(keyCode, modifiers): post(CGKeyCode(keyCode), flags: Self.flags(modifiers))
         case nil: break
         }
-        replay(queued)
     }
 
     private func expire(_ expected: Int) {
@@ -165,19 +171,23 @@ final class KeystrokeRewriter {
     /// 판정을 마친 키를 세션을 거치지 않고 앱에 보낸다. 입력기에 온 이벤트에서는 표시(eventSourceUserData)를
     /// 읽을 수 없어, 보낸 키 코드를 기억했다가 같은 키가 오면 세션에 넘기지 않는다(takePassThrough).
     func passThrough(_ key: QueuedKey) {
-        passing.append((key.keyCode, Date()))
+        passing.append((key.keyCode, key.flags.intersection(Self.modifierMask), Date()))
         post(key.keyCode, flags: key.flags, marker: Self.passMarker)
     }
 
-    private var passing: [(keyCode: CGKeyCode, time: Date)] = []
+    /// 다시 보낸 키를 알아볼 때 보는 수정키. 탭의 CGEvent에는 장치 비트가 섞여 있다.
+    private static let modifierMask: CGEventFlags = [.maskShift, .maskControl, .maskAlternate, .maskCommand]
+    private var passing: [(keyCode: CGKeyCode, flags: CGEventFlags, time: Date)] = []
     /// 보낸 키가 입력기에 오지 않는 앱(조합 키를 먼저 가져가는 Emacs)도 있어, 이만큼 지나면 잊는다.
     static let passThroughLimit: TimeInterval = 0.5
 
-    /// 이 키가 passThrough로 보낸 키면 기억에서 지우고 true를 돌려준다.
-    func takePassThrough(_ keyCode: CGKeyCode) -> Bool {
+    /// 이 키가 passThrough로 보낸 키면 기억에서 지우고 true를 돌려준다. 키는 보낸 차례로 오므로, 맞는 키 앞의
+    /// 기억은 앱이 먼저 가져가 입력기에 오지 않은 키라 함께 지운다.
+    func takePassThrough(_ keyCode: CGKeyCode, flags: CGEventFlags) -> Bool {
         passing.removeAll { Date().timeIntervalSince($0.time) > Self.passThroughLimit }
-        guard let first = passing.first, first.keyCode == keyCode else { return false }
-        passing.removeFirst()
+        let flags = flags.intersection(Self.modifierMask)
+        guard let index = passing.firstIndex(where: { $0.keyCode == keyCode && $0.flags == flags }) else { return false }
+        passing.removeFirst(index + 1)
         return true
     }
 
