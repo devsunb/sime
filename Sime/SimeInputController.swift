@@ -528,7 +528,8 @@ open class SimeInputController: IMKInputController {
     private func handleAutoSwitch(_ event: NSEvent, _ sender: Any!) -> Bool {
         if let consumed = rewriter.intercept(event, client: sender as? IMKTextInput) { return consumed }
         // 입력기에 온 이벤트에서는 Sime이 붙인 표시를 읽을 수 없어 키 코드로 가른다(바꾸기의 표시 키 F20과 같다)
-        if event.type == .keyDown, rewriter.takePassThrough(CGKeyCode(event.keyCode)) { return false }
+        if event.type == .keyDown,
+           rewriter.takePassThrough(CGKeyCode(event.keyCode), flags: KeystrokeRewriter.flags(event.modifierFlags)) { return false }
         if event.type == .keyDown, CGKeyCode(event.keyCode) == KeystrokeRewriter.syncKeyCode {
             boundary.syncArrived(sender: sender)
             return true
@@ -607,6 +608,7 @@ open class SimeInputController: IMKInputController {
             self.prepareDocument(sender)
             return self.autoSwitch.documentLags
         }
+        waiter.rewriting = { [weak self] in self?.rewriter.isBusy ?? false }
         waiter.retry = { [weak self] in self?.autoSwitch.documentTail = nil }
         waiter.finish = { [weak self] wait, _ in self?.judgeBoundary(wait) }
         return waiter
