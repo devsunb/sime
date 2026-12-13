@@ -181,7 +181,7 @@ gown*
 출처는 macOS `/usr/share/dict/words`(public domain), [NGSL](https://www.newgeneralservicelist.com/) 1.2(CC BY-SA 4.0),
 [HaneulKeyboard](https://github.com/Hyunjin-Cho/HaneulKeyboard)의 `english_supplement`(Apache-2.0).
 한국어 글은 한국어와 겹치는 영어 단어를 빼는 데만 쓰고 목록에 넣지 않음.
-자기 셸의 alias와 함수 이름은 공개 목록에 넣지 않고 사용자 단어 파일(`english.txt`)에 넣음. 생성기는 `--zsh`를 줄 때만 그 이름을 모음.
+자기 셸의 alias와 함수 이름, 홈 아래 명령 폴더(`~/.local/bin`, mise shims)의 이름은 공개 목록에 넣지 않고 사용자 단어 파일(`english.txt`)에 넣음. 생성기는 `--zsh`나 `--command-dir`로 줄 때만 그 이름을 모음. 생성물 머리에 쓴 명령 폴더와 zsh 이름을 넣었는지를 적음.
 
 ```bash
 python3 scripts/gen-english-words.py --haneul-dir <HaneulKeyboard>/Resources/IM --korean-corpus <한국어 글 폴더> [--command-dir <명령 폴더> ...]
