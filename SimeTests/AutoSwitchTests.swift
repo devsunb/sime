@@ -865,6 +865,25 @@ final class AutoSwitchSessionTests: XCTestCase {
     }
 }
 
+final class TapBoundaryTests: XCTestCase {
+    /// Slack(Chromium)은 입력기가 먹은 ←도 페이지에 넘겨, 입력기에서 확정하면 커서가 먼저 움직인 뒤 엉뚱한 자리를
+    /// 지운다(테스트 xptmxm← -> 테스트테스트m). 수정키 없는 이동 키도 탭에서 확정한다.
+    func testPlainMoveKeysAreTapBoundaries() {
+        XCTAssertEqual(SessionKey.tapBoundary(keyCode: KeyCode.leftArrow, modifiers: [.function, .numericPad]),
+                       .move(KeyCode.leftArrow, [.function, .numericPad]))
+        XCTAssertEqual(SessionKey.tapBoundary(keyCode: KeyCode.home, modifiers: [.function]), .move(KeyCode.home, [.function]))
+        XCTAssertEqual(SessionKey.tapBoundary(keyCode: KeyCode.leftArrow, modifiers: [.option]), .move(KeyCode.leftArrow, [.option]))
+    }
+
+    func testEnterAndTabDropHardwareFlagsAndCommandTabIsNotABoundary() {
+        XCTAssertEqual(SessionKey.tapBoundary(keyCode: KeyCode.keypadEnter, modifiers: [.numericPad]), .enter([]))
+        XCTAssertEqual(SessionKey.tapBoundary(keyCode: KeyCode.tab, modifiers: [.shift]), .tab([.shift]))
+        XCTAssertNil(SessionKey.tapBoundary(keyCode: KeyCode.tab, modifiers: [.command]))
+        XCTAssertNil(SessionKey.tapBoundary(keyCode: KeyCode.space, modifiers: []))
+        XCTAssertNil(SessionKey.tapBoundary(keyCode: 0x00, modifiers: []))
+    }
+}
+
 final class KeystrokeRewriterTests: XCTestCase {
     private func keyDown(_ keyCode: CGKeyCode) -> NSEvent {
         NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
