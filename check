@@ -27,6 +27,9 @@ trap cleanup EXIT
 if ! TEST_RUNNER_SIME_TRACE_OUT="$traces" xcodebuild -project Sime.xcodeproj -scheme Sime \
   -destination 'platform=macOS' -derivedDataPath "$dd" -resultBundlePath "$results/r.xcresult" test >"$log" 2>&1; then
   grep -E "error:|failed|FAILED" "$log" | tail -30 >&2 || tail -30 "$log" >&2
+  xcrun xcresulttool get test-results summary --path "$results/r.xcresult" 2>/dev/null |
+    python3 -I -c 'import json,sys
+for f in json.load(sys.stdin).get("testFailures", []): print(f["testIdentifierString"], f["failureText"])' >&2 || true
   fail "테스트 실패. 전체 로그: $log"
 fi
 passed="$(xcrun xcresulttool get test-results summary --path "$results/r.xcresult" |
