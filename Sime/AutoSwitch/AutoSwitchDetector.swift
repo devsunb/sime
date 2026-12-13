@@ -615,7 +615,7 @@ final class AutoSwitchDetector {
         return nil
     }
 
-    /// 영어 낱말과 한글 낱말을 띄우지 않고 붙여 친 꼴(hello안녕, HTTP요청, Sime입력기, 안녕hello). 바꾸기 키 후보로만 쓴다.
+    /// 영어 낱말과 한글 낱말을 띄우지 않고 붙여 친 꼴(HTTP요청, Sime입력기). 바꾸기 키 후보로만 쓴다.
     /// 앞이 영어 목록의 낱말이거나 대문자로 끝나면 그 뒤를, 뒤가 영어 목록의 낱말이거나 두벌식에 없는 대문자로 시작하면 그 앞을 바꾼다.
     /// 그 밖에는 전체가 한글로 읽히지 않을 때만, 한글로 읽히는 가장 긴 소문자 뒷부분을 바꾼다.
     private func gluedWords(_ core: String, wholeIsComplete: Bool) -> TokenVerdict? {
