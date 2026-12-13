@@ -123,7 +123,8 @@ final class BoundaryWaiter {
         }
         self.wait = nil
         Log.shared.debug("[AutoSwitch] 경계 키 판정 waited=\(Int(waited * 1000))ms caughtUp=\(!lags)")
-        if lags { Log.shared.info("[Stats] wait-timeout") }
+        // 바쁜 앱과 글로 들어가지 않는 키를 가르도록 앱을 남긴다. 친 글은 남기지 않는다.
+        if lags { Log.shared.info("[Stats] wait-timeout key=\(wait.original.keyCode) front=\(frontApp())") }
         finish(wait, !lags)
     }
 }
