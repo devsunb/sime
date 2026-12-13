@@ -377,33 +377,22 @@ final class HangulTests: XCTestCase {
 
     func testDubeolMultipleCharacters() {
         hangul.start(0)
+        // 미리보기는 키마다 쌓이므로 키마다 비운다
+        for key in ["g", "k"] {
+            hangul.process(key)
+            _ = getPreeditString()
+        }
+        hangul.process("s")
+        XCTAssertEqual(getCommittedString(), "")
+        XCTAssertEqual(getPreeditString(), "한")
 
-        // "한글" 입력
-        hangul.process("g")  // ㅎ
-        _ = getPreeditString()
-        hangul.process("k")  // ㅏ
-        _ = getPreeditString()
-        hangul.process("s")  // ㄴ
-        _ = getPreeditString()
-
-        // 다음 글자 시작 시 도깨비불
-        hangul.process("r")  // ㄱ -> 도깨비불 발생
-        _ = getCommittedString()  // "하" 또는 타이밍에 따라 다름
-        _ = getPreeditString()
-
-        // flush하여 확인
-        hangul.flush()
-
-        // 결과는 타이밍에 따라 달라질 수 있음
+        // ㄴ과 ㄱ은 겹받침이 되지 않아 한을 확정하고 ㄱ으로 새 글자를 시작한다
+        hangul.process("r")
+        XCTAssertEqual(getCommittedString(), "한")
+        XCTAssertEqual(getPreeditString(), "ㄱ")
     }
 
     // MARK: - Edge Cases
-
-    func testProcessWithoutStart() {
-        // start() 호출 없이 process 시도
-        // keyboard가 nil이면 isHangul에서 crash 발생 가능
-        // 이 테스트는 실제 동작을 검증하기보다 안전성 확인용
-    }
 
     func testStartWithInvalidType() {
         // 범위를 벗어난 타입으로 시작
