@@ -662,10 +662,10 @@ final class AutoSwitchSessionTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         let files = UserWordFiles(directory: dir)
         XCTAssertEqual(files.english, [])
-        try "# 늘 영문\ncorfu\n\n  vertico  \n".write(to: dir.appendingPathComponent("english.txt"), atomically: true, encoding: .utf8)
+        try "# 늘 영문\ncorfu\n\n  vertico  # 자동 완성\n  # 들여 쓴 주석\nc#\n".write(to: dir.appendingPathComponent("english.txt"), atomically: true, encoding: .utf8)
         XCTAssertFalse(files.refresh(now: Date()), "간격 안에서는 다시 보지 않는다")
         XCTAssertTrue(files.refresh(now: Date().addingTimeInterval(2)))
-        XCTAssertEqual(files.english, ["corfu", "vertico"])
+        XCTAssertEqual(files.english, ["corfu", "vertico", "c#"])
         XCTAssertFalse(files.refresh(now: Date().addingTimeInterval(4)), "바뀌지 않았으면 다시 읽지 않는다")
 
         let detector = AutoSwitchDetector(lists: AutoSwitchLists.current(files))
@@ -677,7 +677,7 @@ final class AutoSwitchSessionTests: XCTestCase {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("sime-words-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
-        try "gown*\nthe\n*\n".write(to: dir.appendingPathComponent("korean.txt"), atomically: true, encoding: .utf8)
+        try "gown* # 해주\nthe\t# 소\n*\n".write(to: dir.appendingPathComponent("korean.txt"), atomically: true, encoding: .utf8)
         let files = UserWordFiles(directory: dir)
         XCTAssertEqual(files.korean, ["the"])
         XCTAssertEqual(files.koreanPrefixes, ["gown"])

@@ -215,7 +215,7 @@ struct AutoSwitchLists {
 // MARK: - UserWordFiles
 
 /// 사람이 고치는 단어 목록 파일(~/.config/sime/english.txt, korean.txt)과 Sime가 쓰는 학습 파일(learned.txt).
-/// 한 줄에 하나, #으로 시작하는 줄과 빈 줄은 건너뛴다. english.txt의 단어는 늘 영문으로 두고, korean.txt의
+/// 한 줄에 하나, #으로 시작하는 줄과 빈 줄은 건너뛰고, 공백 뒤의 #부터 줄 끝까지는 주석으로 지운다. english.txt의 단어는 늘 영문으로 두고, korean.txt의
 /// 키열은 늘 한글로 바꾼다. korean.txt에서 *로 끝나는 줄(gown*)은 그 앞부분을 한글로 보고, 뒤에 조사가 와도
 /// 영어+조사로 나누지 않는다는 뜻이다. glob처럼 "이 앞부분 뒤에 무엇이든(없어도 된다)"으로 읽히는 표기를 따랐다. learned.txt는 korean.txt처럼 읽는다.
 /// 파일을 고치면 입력기를 다시 빌드하거나 띄우지 않아도 다음 단어 경계에서 다시 읽는다.
@@ -292,12 +292,19 @@ final class UserWordFiles {
         do {
             let text = try String(contentsOf: url, encoding: .utf8)
             return Set(text.split(whereSeparator: \.isNewline)
-                .map { $0.trimmingCharacters(in: .whitespaces) }
-                .filter { !$0.isEmpty && !$0.hasPrefix("#") })
+                .map(Self.stripComment)
+                .filter { !$0.isEmpty })
         } catch {
             Log.shared.error("[Words] \(url.path) 읽기 실패: \(error.localizedDescription)")
             return []
         }
+    }
+
+    /// 공백 없이 붙은 #(c#)은 단어의 일부로 둔다.
+    static func stripComment(_ line: Substring) -> String {
+        var body = line
+        if let mark = line.range(of: #"(^|\s)#"#, options: .regularExpression) { body = line[..<mark.lowerBound] }
+        return body.trimmingCharacters(in: .whitespaces)
     }
 }
 

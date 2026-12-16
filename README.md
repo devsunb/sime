@@ -158,7 +158,7 @@ defaults write dev.sunb.inputmethod.sime firstWordEnglishApps -array com.raycast
 
 #### 사용자 단어
 
-`~/.config/sime/english.txt`에 늘 영문으로 둘 단어를, `~/.config/sime/korean.txt`에 늘 한글로 바꿀 키열을 한 줄에 하나씩 씀. `#`으로 시작하는 줄과 빈 줄은 건너뜀. 파일을 고치면 다음 단어 경계에서 다시 읽음.
+`~/.config/sime/english.txt`에 늘 영문으로 둘 단어를, `~/.config/sime/korean.txt`에 늘 한글로 바꿀 키열을 한 줄에 하나씩 씀. `#`으로 시작하는 줄과 빈 줄은 건너뛰고, 공백 뒤의 `#`부터 줄 끝까지는 주석으로 봄. 파일을 고치면 다음 단어 경계에서 다시 읽음.
 
 ```text
 # ~/.config/sime/english.txt
@@ -170,7 +170,7 @@ vertico
 
 ```text
 # ~/.config/sime/korean.txt
-gown*
+gown*  # 해주, 해주면, 해주고
 ```
 
 영어+조사로 나뉜 단어를 바꾸기 키로 통째 한글로 고치고 그대로 다음 단어로 넘어가면, Sime가 그 키열을 `~/.config/sime/learned.txt`에 적고 다음부터 한글로 바꿈. 줄을 지우면 잊음. 고친 단어의 키열만 적고, 한글을 영문으로 되돌린 것은 배우지 않음(셸에서는 영어, 대화에서는 한글인 단어가 많음).
