@@ -22,7 +22,7 @@
 | `KeyboardDubeolTests.swift` | 두벌식 자판 |
 | `KeyboardSemoiTests.swift` | 세모이 자판, 약어, 입력 간격 |
 | `HangulTests.swift` | Hangul의 process, backspace, flush, 자판 전환 |
-| `AutoSwitchTests.swift` | 한영 자동 판정(Detector), 세션(Session), 고쳐 쓰기(KeystrokeRewriter) |
+| `AutoSwitchTests.swift` | 한영 자동 판정(Detector), 세션(Session), 고쳐 쓰기(KeystrokeRewriter), 켜진 입력기 차례(ActivationStack) |
 | `BoundaryWaitTests.swift` | 경계 키 기다림(BoundaryWaiter)의 시간 제한과 차례. 가짜 시계와 타이머로 돈다 |
 | `AutoSwitchTraceExport.swift` | 장면 페이지의 데이터를 뽑는다. 환경 변수(`SIME_TRACE_OUT`)가 있을 때만 돈다 |
 
