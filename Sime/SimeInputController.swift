@@ -17,7 +17,8 @@ open class SimeInputController: IMKInputController {
 
     private static var sharedEventTap: CFMachPort?
     private static var sharedRunLoopSource: CFRunLoopSource?
-    private static weak var activeController: SimeInputController?
+    private static let activation = ActivationStack<SimeInputController>()
+    private static var activeController: SimeInputController? { activation.current }
     private static var dropToken: Int32 = 0
     private static var holdToken: Int32 = 0
     private static var dropRegistered = false
@@ -268,7 +269,7 @@ open class SimeInputController: IMKInputController {
     override open func activateServer(_ sender: Any!) {
         Log.shared.debug("[Input] activateServer controller=\(ObjectIdentifier(self).hashValue)")
         super.activateServer(sender)
-        SimeInputController.activeController = self
+        SimeInputController.activation.activate(self)
         boundary.activated()
         hangul = Hangul()
         hangul.start(OptHandler.shared.keyboardTag)
@@ -279,8 +280,8 @@ open class SimeInputController: IMKInputController {
         super.deactivateServer(sender)
         flushBoundaryWait("deactivate")
         // 꺼진 컨트롤러에는 표시 키가 돌아오지 않는다. 남겨 두면 이벤트 탭이 Enter를 붙잡고 1초를 기다린다.
-        // 다른 앱의 입력기가 먼저 켜졌으면 그 자리는 두고 간다.
-        if SimeInputController.activeController === self { SimeInputController.activeController = nil }
+        // 그 뒤에 켜진 채 남은 컨트롤러가 있으면 그쪽이 이어받는다.
+        SimeInputController.activation.deactivate(self)
         rewriter.detach()
         resetAutoSwitch("deactivate")
         hangul.flush()

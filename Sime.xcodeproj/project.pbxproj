@@ -54,6 +54,8 @@
 		24EF00152F0113160007EF15 /* BoundaryWait.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00052F0113160007EF05 /* BoundaryWait.swift */; };
 		24EF00162F0113160007EF16 /* KeyCode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00062F0113160007EF06 /* KeyCode.swift */; };
 		24EF00262F0113160007EF26 /* KeyCode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00062F0113160007EF06 /* KeyCode.swift */; };
+		24EF00172F0113160007EF17 /* ActiveControllers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00072F0113160007EF07 /* ActiveControllers.swift */; };
+		24EF00272F0113160007EF27 /* ActiveControllers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00072F0113160007EF07 /* ActiveControllers.swift */; };
 		24EF00252F0113160007EF25 /* BoundaryWait.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00052F0113160007EF05 /* BoundaryWait.swift */; };
 /* End PBXBuildFile section */
 
@@ -81,6 +83,7 @@
 		CF39BCA828C42D7300CB35AE /* Sime.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Sime.entitlements; sourceTree = "<group>"; };
 		CF39BCAE28C49BDA00CB35AE /* SimeInputController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimeInputController.swift; sourceTree = "<group>"; };
 		24EF00062F0113160007EF06 /* KeyCode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyCode.swift; sourceTree = "<group>"; };
+		24EF00072F0113160007EF07 /* ActiveControllers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActiveControllers.swift; sourceTree = "<group>"; };
 		CF39BCB028C49D3800CB35AE /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		CF40CD2F28EFF6CB000CCB7B /* KeyboardDubeol.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KeyboardDubeol.swift; sourceTree = "<group>"; };
 		CF6561F828D1AE240085AC8D /* Hangul.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Hangul.swift; sourceTree = "<group>"; };
@@ -144,6 +147,7 @@
 				CF39BCA128C42D7200CB35AE /* AppDelegate.swift */,
 				CF39BCAE28C49BDA00CB35AE /* SimeInputController.swift */,
 				24EF00062F0113160007EF06 /* KeyCode.swift */,
+				24EF00072F0113160007EF07 /* ActiveControllers.swift */,
 				CF3237BC28D1AACE008941FE /* Log.swift */,
 				CF34BD8A29D6C0A200F69E9E /* OptHandler.swift */,
 				CF39BCA328C42D7300CB35AE /* Assets.xcassets */,
@@ -310,6 +314,7 @@
 				24EF00242F0113160007EF24 /* AutoSwitchIO.swift in Sources */,
 				24EF00252F0113160007EF25 /* BoundaryWait.swift in Sources */,
 				24EF00262F0113160007EF26 /* KeyCode.swift in Sources */,
+				24EF00272F0113160007EF27 /* ActiveControllers.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -341,6 +346,7 @@
 				24EF00142F0113160007EF14 /* AutoSwitchIO.swift in Sources */,
 				24EF00152F0113160007EF15 /* BoundaryWait.swift in Sources */,
 				24EF00162F0113160007EF16 /* KeyCode.swift in Sources */,
+				24EF00172F0113160007EF17 /* ActiveControllers.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -884,6 +884,44 @@ final class TapBoundaryTests: XCTestCase {
     }
 }
 
+final class ActivationStackTests: XCTestCase {
+    private final class Controller {}
+
+    /// Emacs가 켜진 채로 Hammerspoon이 뒤에 켜졌다 꺼지면 Emacs로 돌아간다(비우면 이벤트 탭이 Cmd+Left를 놓친다)
+    func testFallsBackToControllerStillActive() {
+        let stack = ActivationStack<Controller>()
+        let center = Controller(), emacs = Controller(), hammerspoon = Controller()
+        stack.activate(center)
+        stack.activate(emacs)
+        stack.activate(hammerspoon)
+        stack.deactivate(center)
+        XCTAssertTrue(stack.current === hammerspoon)
+        stack.deactivate(hammerspoon)
+        XCTAssertTrue(stack.current === emacs)
+        stack.deactivate(emacs)
+        XCTAssertNil(stack.current)
+    }
+
+    /// 다시 켜진 컨트롤러는 맨 뒤로 가고, 놓아준 컨트롤러는 남지 않는다
+    func testReactivationMovesToTopAndReleasedControllersDrop() {
+        let stack = ActivationStack<Controller>()
+        let first = Controller()
+        var second: Controller? = Controller()
+        stack.activate(first)
+        stack.activate(second!)
+        stack.activate(first)
+        XCTAssertTrue(stack.current === first)
+        stack.deactivate(first)
+        XCTAssertTrue(stack.current === second)
+        stack.activate(first)
+        stack.deactivate(first)
+        stack.activate(first)
+        stack.activate(second!)
+        second = nil
+        XCTAssertTrue(stack.current === first)
+    }
+}
+
 final class KeystrokeRewriterTests: XCTestCase {
     private func keyDown(_ keyCode: CGKeyCode) -> NSEvent {
         NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
