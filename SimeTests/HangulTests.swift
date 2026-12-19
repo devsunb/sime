@@ -15,8 +15,6 @@ final class HangulTests: XCTestCase {
         super.tearDown()
     }
 
-    // MARK: - Helper Functions
-
     func getCommittedString() -> String {
         let committed = hangul.consumeCommit()
         return String(utf16CodeUnits: committed, count: committed.count)
@@ -27,22 +25,20 @@ final class HangulTests: XCTestCase {
         return String(utf16CodeUnits: preedit, count: preedit.count)
     }
 
-    // MARK: - Initialization Tests
-
     func testHangulInitialState() {
         XCTAssertTrue(hangul.committed.isEmpty)
         XCTAssertTrue(hangul.preediting.isEmpty)
     }
 
     func testHangulStartDubeol() {
-        hangul.start(0)  // 두벌식
+        hangul.start(0)
         XCTAssertNotNil(hangul.keyboard)
         XCTAssertNotNil(hangul.automata)
         XCTAssertEqual(hangul.keyboard?.name, "두벌식")
     }
 
     func testHangulStartSemoi() {
-        hangul.start(1)  // 세모이
+        hangul.start(1)
         XCTAssertNotNil(hangul.keyboard)
         XCTAssertNotNil(hangul.automata)
         XCTAssertEqual(hangul.keyboard?.name, "세모이")
@@ -55,12 +51,10 @@ final class HangulTests: XCTestCase {
         XCTAssertNil(hangul.automata)
     }
 
-    // MARK: - Dubeol Process Tests
-
     func testDubeolProcessSingleChosung() {
-        hangul.start(0)  // 두벌식
+        hangul.start(0)
 
-        let result = hangul.process("r")  // ㄱ
+        let result = hangul.process("r")
         XCTAssertTrue(result)
 
         let preedit = getPreeditString()
@@ -70,9 +64,9 @@ final class HangulTests: XCTestCase {
     func testDubeolProcessChosungJungsung() {
         hangul.start(0)
 
-        XCTAssertTrue(hangul.process("r"))  // ㄱ
-        _ = getPreeditString()  // clear preediting
-        XCTAssertTrue(hangul.process("k"))  // ㅏ
+        XCTAssertTrue(hangul.process("r"))
+        _ = getPreeditString()
+        XCTAssertTrue(hangul.process("k"))
 
         let preedit = getPreeditString()
         XCTAssertEqual(preedit, "가")
@@ -81,11 +75,11 @@ final class HangulTests: XCTestCase {
     func testDubeolProcessCompleteCharacter() {
         hangul.start(0)
 
-        XCTAssertTrue(hangul.process("r"))  // ㄱ
+        XCTAssertTrue(hangul.process("r"))
         _ = getPreeditString()
-        XCTAssertTrue(hangul.process("k"))  // ㅏ
+        XCTAssertTrue(hangul.process("k"))
         _ = getPreeditString()
-        XCTAssertTrue(hangul.process("s"))  // ㄴ
+        XCTAssertTrue(hangul.process("s"))
 
         let preedit = getPreeditString()
         XCTAssertEqual(preedit, "간")
@@ -94,16 +88,16 @@ final class HangulTests: XCTestCase {
     func testDubeolProcessNonHangul() {
         hangul.start(0)
 
-        let result = hangul.process("1")  // 숫자
+        let result = hangul.process("1")
         XCTAssertFalse(result)
     }
 
     func testDubeolProcessDoubleChosung() {
         hangul.start(0)
 
-        XCTAssertTrue(hangul.process("R"))  // ㄲ (Shift + r)
+        XCTAssertTrue(hangul.process("R"))
         _ = getPreeditString()
-        XCTAssertTrue(hangul.process("k"))  // ㅏ
+        XCTAssertTrue(hangul.process("k"))
 
         let preedit = getPreeditString()
         XCTAssertEqual(preedit, "까")
@@ -112,11 +106,11 @@ final class HangulTests: XCTestCase {
     func testDubeolProcessComplexJungsung() {
         hangul.start(0)
 
-        XCTAssertTrue(hangul.process("r"))  // ㄱ
+        XCTAssertTrue(hangul.process("r"))
         _ = getPreeditString()
-        XCTAssertTrue(hangul.process("h"))  // ㅗ
+        XCTAssertTrue(hangul.process("h"))
         _ = getPreeditString()
-        XCTAssertTrue(hangul.process("k"))  // ㅏ -> ㅘ
+        XCTAssertTrue(hangul.process("k"))
 
         let preedit = getPreeditString()
         XCTAssertEqual(preedit, "과")
@@ -125,24 +119,22 @@ final class HangulTests: XCTestCase {
     func testDubeolProcessComplexJongsung() {
         hangul.start(0)
 
-        XCTAssertTrue(hangul.process("e"))  // ㄷ
+        XCTAssertTrue(hangul.process("e"))
         _ = getPreeditString()
-        XCTAssertTrue(hangul.process("k"))  // ㅏ
+        XCTAssertTrue(hangul.process("k"))
         _ = getPreeditString()
-        XCTAssertTrue(hangul.process("f"))  // ㄹ
+        XCTAssertTrue(hangul.process("f"))
         _ = getPreeditString()
-        XCTAssertTrue(hangul.process("r"))  // ㄱ -> ㄺ
+        XCTAssertTrue(hangul.process("r"))
 
         let preedit = getPreeditString()
         XCTAssertEqual(preedit, "닭")
     }
 
-    // MARK: - Semoi Process Tests
-
     func testSemoiProcessSingleChosung() {
-        hangul.start(1)  // 세모이
+        hangul.start(1)
 
-        let result = hangul.process("k")  // ㄱ
+        let result = hangul.process("k")
         XCTAssertTrue(result)
 
         let preedit = getPreeditString()
@@ -152,9 +144,9 @@ final class HangulTests: XCTestCase {
     func testSemoiProcessChosungJungsung() {
         hangul.start(1)
 
-        XCTAssertTrue(hangul.process("k"))  // ㄱ
+        XCTAssertTrue(hangul.process("k"))
         _ = getPreeditString()
-        XCTAssertTrue(hangul.process("f"))  // ㅏ
+        XCTAssertTrue(hangul.process("f"))
 
         let preedit = getPreeditString()
         XCTAssertEqual(preedit, "가")
@@ -163,11 +155,11 @@ final class HangulTests: XCTestCase {
     func testSemoiProcessDoubleChosung() {
         hangul.start(1)
 
-        XCTAssertTrue(hangul.process("k"))  // ㄱ
+        XCTAssertTrue(hangul.process("k"))
         _ = getPreeditString()
-        XCTAssertTrue(hangul.process("j"))  // ㅇ -> ㄲ
+        XCTAssertTrue(hangul.process("j"))
         _ = getPreeditString()
-        XCTAssertTrue(hangul.process("f"))  // ㅏ
+        XCTAssertTrue(hangul.process("f"))
 
         let preedit = getPreeditString()
         XCTAssertEqual(preedit, "까")
@@ -180,14 +172,12 @@ final class HangulTests: XCTestCase {
         XCTAssertFalse(result)
     }
 
-    // MARK: - Backspace Tests
-
     func testBackspaceWithContent() {
         hangul.start(0)
 
-        hangul.process("r")  // ㄱ
+        hangul.process("r")
         _ = getPreeditString()
-        hangul.process("k")  // ㅏ
+        hangul.process("k")
         _ = getPreeditString()
 
         let result = hangul.backspace()
@@ -207,37 +197,31 @@ final class HangulTests: XCTestCase {
     func testBackspaceMultiple() {
         hangul.start(0)
 
-        hangul.process("r")  // ㄱ
+        hangul.process("r")
         _ = getPreeditString()
-        hangul.process("k")  // ㅏ
+        hangul.process("k")
         _ = getPreeditString()
-        hangul.process("s")  // ㄴ
+        hangul.process("s")
         _ = getPreeditString()
 
-        // "간" -> "가"
         XCTAssertTrue(hangul.backspace())
         XCTAssertEqual(getPreeditString(), "가")
 
-        // "가" -> "ㄱ"
         XCTAssertTrue(hangul.backspace())
         XCTAssertEqual(getPreeditString(), "ㄱ")
 
-        // "ㄱ" -> ""
         XCTAssertTrue(hangul.backspace())
         XCTAssertEqual(getPreeditString(), "")
 
-        // empty -> false
         XCTAssertFalse(hangul.backspace())
     }
-
-    // MARK: - Flush Tests
 
     func testFlushWithContent() {
         hangul.start(0)
 
-        hangul.process("r")  // ㄱ
+        hangul.process("r")
         _ = getPreeditString()
-        hangul.process("k")  // ㅏ
+        hangul.process("k")
         _ = getPreeditString()
 
         hangul.flush()
@@ -249,36 +233,31 @@ final class HangulTests: XCTestCase {
     func testFlushEmptyBuffer() {
         hangul.start(0)
 
-        hangul.flush()  // Should not crash
+        hangul.flush()
 
         let committed = getCommittedString()
         XCTAssertEqual(committed, "")
     }
 
-    // MARK: - isHangul Tests
-
     func testIsHangulDubeol() {
         hangul.start(0)
 
-        XCTAssertTrue(hangul.isHangul("r"))  // ㄱ
-        XCTAssertTrue(hangul.isHangul("k"))  // ㅏ
+        XCTAssertTrue(hangul.isHangul("r"))
+        XCTAssertTrue(hangul.isHangul("k"))
         XCTAssertFalse(hangul.isHangul("1"))
     }
 
     func testIsHangulSemoi() {
         hangul.start(1)
 
-        XCTAssertTrue(hangul.isHangul("k"))  // ㄱ
-        XCTAssertTrue(hangul.isHangul("f"))  // ㅏ
+        XCTAssertTrue(hangul.isHangul("k"))
+        XCTAssertTrue(hangul.isHangul("f"))
         XCTAssertFalse(hangul.isHangul("1"))
     }
-
-    // MARK: - Additional Tests
 
     func testAdditionalDubeol() {
         hangul.start(0)
 
-        // 두벌식은 etcLayout이 비어있음
         XCTAssertNil(hangul.additional("p"))
     }
 
@@ -290,12 +269,9 @@ final class HangulTests: XCTestCase {
         XCTAssertEqual(hangul.additional("L"), ".")
     }
 
-    // MARK: - Abbreviation Tests (Semoi only)
-
     func testAbbreviationProcess() {
-        hangul.start(1)  // 세모이
+        hangul.start(1)
 
-        // "nz" -> "사람"
         let result = hangul.processAbbreviation("nz")
         XCTAssertTrue(result)
 
@@ -313,19 +289,14 @@ final class HangulTests: XCTestCase {
     func testAbbreviationFlushBeforeInsert() {
         hangul.start(1)
 
-        // 조합 중인 글자가 있을 때
-        hangul.process("k")  // ㄱ
+        hangul.process("k")
         _ = getPreeditString()
 
-        // 약어 처리 시 먼저 flush됨
-        hangul.processAbbreviation("yz")  // "마음"
+        hangul.processAbbreviation("yz")
 
-        // flush된 "ㄱ" + "마음"
         let committed = getCommittedString()
         XCTAssertTrue(committed.contains("마음"))
     }
-
-    // MARK: - getCommit/getPreedit Tests
 
     func testGetCommitClearsBuffer() {
         hangul.start(0)
@@ -334,9 +305,8 @@ final class HangulTests: XCTestCase {
         hangul.process("k")
         hangul.flush()
 
-        _ = getCommittedString()  // 첫 번째 호출
+        _ = getCommittedString()
 
-        // 두 번째 호출은 빈 문자열
         let second = getCommittedString()
         XCTAssertEqual(second, "")
     }
@@ -346,14 +316,11 @@ final class HangulTests: XCTestCase {
 
         hangul.process("r")
 
-        _ = getPreeditString()  // 첫 번째 호출
+        _ = getPreeditString()
 
-        // 두 번째 호출은 빈 문자열 (process 없이)
         let second = getPreeditString()
         XCTAssertEqual(second, "")
     }
-
-    // MARK: - KeyboardFactory Tests
 
     func testKeyboardFactoryCreateDubeol() {
         let dubeol = KeyboardFactory.create(.dubeol)
@@ -366,18 +333,14 @@ final class HangulTests: XCTestCase {
     }
 
     func testKeyboardFactoryGetDubeolKeyboard() {
-        // 먼저 두벌식 키보드를 생성해야 캐시에 저장됨
         _ = KeyboardFactory.create(.dubeol)
         let dubeol = KeyboardFactory.getDubeolKeyboard()
         XCTAssertNotNil(dubeol)
         XCTAssertEqual(dubeol?.name, "두벌식")
     }
 
-    // MARK: - Multiple Character Tests
-
     func testDubeolMultipleCharacters() {
         hangul.start(0)
-        // 미리보기는 키마다 쌓이므로 키마다 비운다
         for key in ["g", "k"] {
             hangul.process(key)
             _ = getPreeditString()
@@ -386,30 +349,23 @@ final class HangulTests: XCTestCase {
         XCTAssertEqual(getCommittedString(), "")
         XCTAssertEqual(getPreeditString(), "한")
 
-        // ㄴ과 ㄱ은 겹받침이 되지 않아 한을 확정하고 ㄱ으로 새 글자를 시작한다
         hangul.process("r")
         XCTAssertEqual(getCommittedString(), "한")
         XCTAssertEqual(getPreeditString(), "ㄱ")
     }
 
-    // MARK: - Edge Cases
-
     func testStartWithInvalidType() {
-        // 범위를 벗어난 타입으로 시작
         hangul.start(99)
         XCTAssertNotNil(hangul.keyboard)
-        XCTAssertEqual(hangul.keyboard?.name, "두벌식")  // 기본값으로 fallback
+        XCTAssertEqual(hangul.keyboard?.name, "두벌식")
     }
-
-    // MARK: - Complete Word Tests
 
     func testDubeolCompleteWordHangul() {
         hangul.start(0)
 
-        // "한" = ㅎ + ㅏ + ㄴ
-        hangul.process("g")  // ㅎ
-        hangul.process("k")  // ㅏ
-        hangul.process("s")  // ㄴ
+        hangul.process("g")
+        hangul.process("k")
+        hangul.process("s")
 
         hangul.flush()
         let result = getCommittedString()
@@ -419,12 +375,11 @@ final class HangulTests: XCTestCase {
     func testSemoiCompleteWordHan() {
         hangul.start(1)
 
-        // "한" = ㅎ + ㅏ + ㄴ
-        hangul.process("h")  // ㅎ
+        hangul.process("h")
         _ = getPreeditString()
-        hangul.process("f")  // ㅏ
+        hangul.process("f")
         _ = getPreeditString()
-        hangul.process("s")  // ㄴ
+        hangul.process("s")
 
         hangul.flush()
         let result = getCommittedString()
@@ -432,18 +387,12 @@ final class HangulTests: XCTestCase {
     }
 }
 
-// MARK: - Integration Tests
-
 final class HangulIntegrationTests: XCTestCase {
-
-    // MARK: - Dubeol Integration
-
     func testDubeolTypingSequence() {
         let hangul = Hangul()
         hangul.start(0)
 
-        // 여러 글자 연속 입력 시뮬레이션
-        let inputs = ["g", "k", "s", "r", "m", "f"]  // 한글
+        let inputs = ["g", "k", "s", "r", "m", "f"]
 
         for input in inputs {
             _ = hangul.process(input)
@@ -451,25 +400,21 @@ final class HangulIntegrationTests: XCTestCase {
 
         hangul.flush()
 
-        // 결과 확인 (타이밍에 따라 다를 수 있음)
         let committed = hangul.consumeCommit()
         XCTAssertFalse(committed.isEmpty)
 
         hangul.stop()
     }
 
-    // MARK: - Semoi Integration
-
     func testSemoiTypingSequence() {
         let hangul = Hangul()
         hangul.start(1)
 
-        // "한" 입력
-        _ = hangul.process("h")  // ㅎ
+        _ = hangul.process("h")
         _ = hangul.consumePreedit()
-        _ = hangul.process("f")  // ㅏ
+        _ = hangul.process("f")
         _ = hangul.consumePreedit()
-        _ = hangul.process("s")  // ㄴ
+        _ = hangul.process("s")
 
         hangul.flush()
 
@@ -480,24 +425,20 @@ final class HangulIntegrationTests: XCTestCase {
         hangul.stop()
     }
 
-    // MARK: - Keyboard Switching
-
     func testKeyboardSwitching() {
         let hangul = Hangul()
 
-        // 두벌식으로 시작
         hangul.start(0)
         XCTAssertEqual(hangul.keyboard?.name, "두벌식")
 
-        _ = hangul.process("r")  // ㄱ
+        _ = hangul.process("r")
         hangul.flush()
 
-        // 세모이로 전환
         hangul.stop()
         hangul.start(1)
         XCTAssertEqual(hangul.keyboard?.name, "세모이")
 
-        _ = hangul.process("k")  // ㄱ (세모이)
+        _ = hangul.process("k")
         hangul.flush()
 
         hangul.stop()

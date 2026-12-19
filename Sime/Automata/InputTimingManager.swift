@@ -1,7 +1,5 @@
 import Foundation
 
-// MARK: - TimeProvider
-
 protocol TimeProvider {
     func now() -> TimeInterval
 }
@@ -12,20 +10,13 @@ struct SystemTimeProvider: TimeProvider {
     }
 }
 
-// MARK: - TimingCategory
-
 enum TimingCategory {
     case chosung
     case jungsung
     case jongsung
 }
 
-// MARK: - InputTimingManager
-
 final class InputTimingManager {
-
-    // MARK: - Properties
-
     private let timeProvider: TimeProvider
     private var prevInputTime: TimeInterval
     private var inputDelta: TimeInterval = 0
@@ -35,8 +26,6 @@ final class InputTimingManager {
 
     var inputDeltaThreshold: TimeInterval
     var doubleKeyThreshold: TimeInterval
-
-    // MARK: - Initialization
 
     init(
         inputDeltaThreshold: TimeInterval,
@@ -61,8 +50,6 @@ final class InputTimingManager {
         ]
     }
 
-    // MARK: - General Input Timing
-
     func updateInputDelta() {
         let now = timeProvider.now()
         inputDelta = (now - prevInputTime) * 1000
@@ -76,8 +63,6 @@ final class InputTimingManager {
     func clearInputDelta() {
         inputDelta = inputDeltaThreshold + 1
     }
-
-    // MARK: - Category Input Timing
 
     func updateCategoryDelta(_ category: TimingCategory) {
         let now = timeProvider.now()
@@ -95,8 +80,6 @@ final class InputTimingManager {
     func getCategoryDelta(_ category: TimingCategory) -> TimeInterval {
         categoryDeltas[category] ?? 0
     }
-
-    // MARK: - Input History
 
     func recordKeyInput() {
         inputTimes.append(timeProvider.now())

@@ -1,7 +1,5 @@
 import Foundation
 
-// MARK: - KeyboardFactory
-
 enum KeyboardFactory {
     private static var cache: [KeyboardKind: Keyboard] = [:]
 

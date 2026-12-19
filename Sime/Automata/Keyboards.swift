@@ -1,7 +1,5 @@
 import Foundation
 
-// MARK: - Keyboard
-
 class Keyboard: KeyboardType {
     var name: String = ""
     var chosungLayout: [String: Chosung] = [:]

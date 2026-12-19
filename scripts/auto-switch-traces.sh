@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# docs/auto-switch.html의 장면 데이터를 지금 엔진으로 다시 뽑는다.
-# 장면 목록은 SimeTests/AutoSwitchTraceExport.swift에 있다.
 set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 

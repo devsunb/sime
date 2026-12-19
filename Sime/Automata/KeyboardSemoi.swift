@@ -1,7 +1,5 @@
 import Foundation
 
-// MARK: - KeyboardSemoi
-
 final class KeyboardSemoi: Keyboard {
     override init() {
         super.init()
@@ -13,8 +11,6 @@ final class KeyboardSemoi: Keyboard {
         abbreviations = SemoiAbbreviations.abbreviations
     }
 
-    // MARK: - Composition Processing
-
     override func chosungProc(comp: inout Composition, nobreak: Bool, current: [String], i: Int) -> Bool {
         guard i < current.count else {
             Log.shared.error("[Automata] chosungProc index out of bounds: i=\(i), count=\(current.count)")
@@ -23,7 +19,6 @@ final class KeyboardSemoi: Keyboard {
         let choKey = comp.chosung + current[i]
         let isChosung = chosungLayout[choKey] != nil
 
-        // 마지막 낱자가 초성일 때만 타이밍 체크
         if i == current.count - 1 && isChosung {
             timingManager.updateCategoryDelta(.chosung)
             if !nobreak && !comp.chosung.isEmpty && timingManager.isCategoryDeltaOver(.chosung) {
@@ -78,10 +73,6 @@ final class KeyboardSemoi: Keyboard {
         super.fallbackProc(comp: &comp, current: current, i: i)
     }
 
-    // MARK: - Private
-
-    /// 모아치기 종성 넘김 처리
-    /// "서울" 입력 시 "설우"가 되는 현상 방지
     private func handleMoachigiJongsungOverflow(comp: inout Composition, current: [String], i: Int) {
         guard !comp.jongsung.isEmpty, !timingManager.isInputDeltaOver() else { return }
 
@@ -105,7 +96,7 @@ final class KeyboardSemoi: Keyboard {
             comp.jongsung.removeLast(overflowCount)
         }
 
-        // 무한루프 방지
+        // 지우지 않으면 같은 종성을 다시 넘겨 무한루프에 빠진다
         timingManager.clearInputDelta()
     }
 }

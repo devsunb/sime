@@ -1,14 +1,10 @@
 import Foundation
 
-// MARK: - Hangul
-
 final class Hangul {
     private(set) var automata: Automata?
     private(set) var keyboard: KeyboardType?
     private(set) var committed: [unichar] = []
     private(set) var preediting: [unichar] = []
-
-    // MARK: - Lifecycle
 
     func start(_ type: Int) {
         let kind = KeyboardKind(rawValue: type) ?? .dubeol
@@ -17,7 +13,6 @@ final class Hangul {
         automata = Automata(kbd)
     }
 
-    /// 정해 둔 자판 객체로 시작한다. 한영 자동 모드가 토큰을 따로 조합할 때 쓴다.
     func start(keyboard kbd: KeyboardType) {
         keyboard = kbd
         automata = Automata(kbd)
@@ -28,8 +23,6 @@ final class Hangul {
         automata = nil
     }
 
-    // MARK: - Query
-
     func isHangul(_ ascii: String) -> Bool {
         keyboard?.isHangul(ascii) ?? false
     }
@@ -37,8 +30,6 @@ final class Hangul {
     func additional(_ ascii: String) -> String? {
         keyboard?.etcLayout[ascii]
     }
-
-    // MARK: - Processing
 
     func process(_ ascii: String) -> Bool {
         guard let keyboard = keyboard, var automata = automata else {
@@ -94,7 +85,7 @@ final class Hangul {
 
     func flush() {
         guard var automata = automata, let keyboard = keyboard else {
-            // flush는 start() 전(Sime 미선택 상태)에 호출될 수 있으므로 무시
+            // start() 전(Sime를 고르기 전)에도 불리므로 오류로 남기지 않는다
             return
         }
         guard !automata.current.isEmpty else {
@@ -113,8 +104,6 @@ final class Hangul {
         keyboard.timingManager.clearInputTimes()
     }
 
-    // MARK: - Output
-
     func consumeCommit() -> [unichar] {
         defer { committed.removeAll() }
         return committed
@@ -124,8 +113,6 @@ final class Hangul {
         defer { preediting.removeAll() }
         return preediting
     }
-
-    // MARK: - Private
 
     private func processComposition(nobreak: Bool = false) {
         guard var automata = automata else { return }

@@ -1,7 +1,5 @@
 import Foundation
 
-// MARK: - Log
-
 final class Log: NSObject {
     static let shared = Log()
 
@@ -27,7 +25,6 @@ final class Log: NSObject {
     private override init() {
         self.defaults = UserDefaults(suiteName: Log.suiteName) ?? UserDefaults.standard
 
-        // 테스트는 임시 폴더에 써서, 실제 로그의 [Stats] 줄에 테스트가 섞이지 않게 한다
         if NSClassFromString("XCTestCase") != nil {
             logFile = fileManager.temporaryDirectory.appendingPathComponent("Sime-tests.log")
         } else {
@@ -52,8 +49,6 @@ final class Log: NSObject {
         closeLogFile()
     }
 
-    // MARK: - Public API
-
     func info(_ message: String) {
         write(level: "INFO", message: message)
     }
@@ -66,8 +61,6 @@ final class Log: NSObject {
         guard isDebugEnabled else { return }
         write(level: "DEBUG", message: message)
     }
-
-    // MARK: - Private
 
     private func openLogFile() {
         queue.async { [weak self] in
@@ -88,7 +81,7 @@ final class Log: NSObject {
                 }
             }
 
-            // O_APPEND로 열어, 사람이 로그 줄을 지워 파일이 줄어도 늘 끝에 쓴다(빈 바이트 구멍이 생기지 않게)
+            // 사람이 로그 줄을 지워 파일이 줄어도 끝에 쓰도록 O_APPEND로 연다
             let fd = open(logFile.path, O_WRONLY | O_APPEND)
             guard fd >= 0 else {
                 NSLog("[Sime] Failed to open log file: \(String(cString: strerror(errno)))")
