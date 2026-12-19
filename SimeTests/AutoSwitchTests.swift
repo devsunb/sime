@@ -900,6 +900,56 @@ final class KeystrokeRewriterTests: XCTestCase {
         XCTAssertEqual(Array(posted().dropFirst(before)), [KeystrokeRewriter.returnKeyCode])
     }
 
+    func testRewriteResendsBackspacesTheAppSpentOnAnInlineCompletion() {
+        let (rewriter, posted) = rewriter()
+        let client = FakeClient(bundle: "com.apple.campo")
+        client.cursor = 6
+        rewriter.start(deleteCount: 6, text: "테스트 ", then: nil, client: client, verifiesCursor: true)
+        for _ in 0..<6 { XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.backspaceKeyCode), client: client), false) }
+        client.cursor = 1
+        let before = posted().count
+        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode), client: client), true)
+        XCTAssertEqual(Array(posted().dropFirst(before)), [KeystrokeRewriter.backspaceKeyCode, KeystrokeRewriter.sentinelKeyCode])
+        XCTAssertEqual(client.inserted, [])
+        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.backspaceKeyCode), client: client), false)
+        client.cursor = 0
+        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode), client: client), true)
+        XCTAssertEqual(client.inserted, ["테스트 "])
+        XCTAssertFalse(rewriter.isBusy)
+    }
+
+    func testRewriteResendsOnlyOnce() {
+        let (rewriter, _) = rewriter()
+        let client = FakeClient(bundle: "com.apple.campo")
+        client.cursor = 2
+        rewriter.start(deleteCount: 2, text: "안녕", then: nil, client: client, verifiesCursor: true)
+        client.cursor = 1
+        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode), client: client), true)
+        XCTAssertEqual(client.inserted, [])
+        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode), client: client), true)
+        XCTAssertEqual(client.inserted, ["안녕"])
+    }
+
+    func testRewriteDoesNotResendWhenCursorIsWhereExpectedOrNotChecked() {
+        let (rewriter, posted) = rewriter()
+        let checked = FakeClient(bundle: "com.apple.campo")
+        checked.cursor = 2
+        rewriter.start(deleteCount: 2, text: "안녕", then: nil, client: checked, verifiesCursor: true)
+        checked.cursor = 0
+        var before = posted().count
+        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode), client: checked), true)
+        XCTAssertEqual(posted().count, before)
+        XCTAssertEqual(checked.inserted, ["안녕"])
+
+        let unchecked = FakeClient(bundle: "org.gnu.Emacs")
+        unchecked.cursor = 2
+        rewriter.start(deleteCount: 2, text: "안녕", then: nil, client: unchecked)
+        before = posted().count
+        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode), client: unchecked), true)
+        XCTAssertEqual(posted().count, before)
+        XCTAssertEqual(unchecked.inserted, ["안녕"])
+    }
+
     func testLateSentinelIsEatenWhenIdle() {
         let rewriter = KeystrokeRewriter()
         XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode), client: nil), true)
@@ -962,10 +1012,11 @@ final class KeystrokeRewriterTests: XCTestCase {
 private final class FakeClient: NSObject, IMKTextInput {
     let bundle: String
     var inserted: [String] = []
+    var cursor = NSNotFound
     init(bundle: String) { self.bundle = bundle }
     func insertText(_ string: Any!, replacementRange: NSRange) { inserted.append(string as? String ?? "") }
     func setMarkedText(_ string: Any!, selectionRange: NSRange, replacementRange: NSRange) {}
-    func selectedRange() -> NSRange { NSRange(location: NSNotFound, length: 0) }
+    func selectedRange() -> NSRange { NSRange(location: cursor, length: 0) }
     func markedRange() -> NSRange { NSRange(location: NSNotFound, length: 0) }
     func attributedSubstring(from range: NSRange) -> NSAttributedString! { nil }
     func length() -> Int { 0 }

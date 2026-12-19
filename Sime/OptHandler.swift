@@ -23,6 +23,7 @@ final class OptHandler: NSObject {
         static let flipKey = "flipKey"
         static let shiftSpaceFlip = "shiftSpaceFlip"
         static let firstWordEnglishApps = "firstWordEnglishApps"
+        static let inlineCompletionApps = "inlineCompletionApps"
     }
 
     private let defaults: UserDefaults
@@ -59,7 +60,8 @@ final class OptHandler: NSObject {
             Keys.inputDeltaThreshold: 150,
             Keys.preview: 1,
             Keys.flipKey: 0x50,
-            Keys.shiftSpaceFlip: 1
+            Keys.shiftSpaceFlip: 1,
+            Keys.inlineCompletionApps: ["com.apple.campo"]
         ])
     }
 
@@ -95,6 +97,10 @@ final class OptHandler: NSObject {
 
     var firstWordEnglishApps: [String] {
         defaults.stringArray(forKey: Keys.firstWordEnglishApps) ?? []
+    }
+
+    var inlineCompletionApps: [String] {
+        defaults.stringArray(forKey: Keys.inlineCompletionApps) ?? []
     }
 
     override func observeValue(
