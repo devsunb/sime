@@ -29,6 +29,8 @@ final class BoundaryWaiter {
     /// 0이면 입력기가 판정할 단어가 없으므로 경계 키를 붙잡지 않는다. 입력 칸이 없는 창(Finder의 휴지통 비우기 확인 창)도
     /// 입력기를 켜지만 표시 키를 입력기에 넘기지 않아, 붙잡으면 Enter마다 syncLimit를 다 기다린다.
     private(set) var typedSinceSync = 0
+    /// 켜진 뒤 앱이 키를 입력기에 넘긴 적이 있는지. 화면 공유 앱은 입력기를 켜지만 키도 표시 키도 넘기지 않는다.
+    private(set) var clientDelivers = false
     private var generation = 0
 
     var now: () -> Date = Date.init
@@ -54,6 +56,12 @@ final class BoundaryWaiter {
     /// 입력기가 켜질 때. 그 앞에 친 글자는 이 입력기가 판정할 단어가 아니다.
     func activated() {
         typedSinceSync = 0
+        clientDelivers = false
+    }
+
+    /// 앱이 키를 입력기에 넘겼다(입력기 경로의 keyDown)
+    func keyArrived() {
+        clientDelivers = true
     }
 
     /// 이벤트 탭이 본 키. 기다리는 중이면 붙잡고 true를 돌려준다.
@@ -64,8 +72,8 @@ final class BoundaryWaiter {
         return true
     }
 
-    /// 이벤트 탭의 경계 키를 붙잡을지. 입력기와 맞춘 뒤 친 글자가 없으면 판정할 단어가 없다.
-    var holdsTapBoundary: Bool { typedSinceSync > 0 }
+    /// 이벤트 탭의 경계 키를 붙잡을지. 친 글자가 없으면 판정할 단어가 없고, 키를 넘기지 않는 앱은 표시 키도 돌려주지 않는다.
+    var holdsTapBoundary: Bool { clientDelivers && typedSinceSync > 0 }
 
     /// 입력기 경로에서 받은 키를 붙잡는다(표시 키가 돌아온 뒤).
     func queue(_ key: KeystrokeRewriter.QueuedKey) {

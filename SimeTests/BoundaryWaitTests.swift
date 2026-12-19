@@ -32,6 +32,7 @@ final class BoundaryWaitTests: XCTestCase {
         waiter.rewriting = { [unowned self] in busy }
         waiter.retry = { [unowned self] in retries += 1 }
         waiter.finish = { [unowned self] wait, caughtUp in finished.append((wait, caughtUp)) }
+        waiter.keyArrived()
     }
 
     /// 시계를 seconds만큼 옮기며 그 사이에 닿는 타이머를 차례로 부른다
@@ -56,6 +57,15 @@ final class BoundaryWaitTests: XCTestCase {
         XCTAssertTrue(waiter.holdsTapBoundary)
         waiter.activated()
         XCTAssertFalse(waiter.holdsTapBoundary)
+    }
+
+    /// 화면 공유 앱은 입력기를 켜지만 키를 넘기지 않아 표시 키가 돌아오지 않는다
+    func testTapDoesNotHoldBoundaryUntilAppDeliversAKey() {
+        waiter.activated()
+        _ = waiter.tapKey(letter)
+        XCTAssertFalse(waiter.holdsTapBoundary)
+        waiter.keyArrived()
+        XCTAssertTrue(waiter.holdsTapBoundary)
     }
 
     func testTapBoundaryPostsSyncAndJudgesWhenSyncArrives() {

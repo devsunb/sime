@@ -475,6 +475,7 @@ open class SimeInputController: IMKInputController {
     }
 
     private func handleAutoSwitch(_ event: NSEvent, _ sender: Any!) -> Bool {
+        if event.type == .keyDown { boundary.keyArrived() }
         if let consumed = rewriter.intercept(event, client: sender as? IMKTextInput) { return consumed }
         // 입력기에 온 이벤트에서는 Sime이 붙인 표시를 읽을 수 없어 키 코드로 가른다(바꾸기의 표시 키 F20과 같다)
         if event.type == .keyDown,
