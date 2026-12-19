@@ -1,8 +1,6 @@
 import Foundation
 
-/// 세모이 키보드 레이아웃 데이터
 enum SemoiLayout {
-    /// 초성 레이아웃
     static let chosungLayout: [String: Chosung] = [
         "k": Chosung.Giyuk,
         "kj": Chosung.SsGiyuk, "jk": Chosung.SsGiyuk,
@@ -25,7 +23,6 @@ enum SemoiLayout {
         "h": Chosung.Hiek,
     ]
 
-    /// 중성 레이아웃
     static let jungsungLayout: [String: Jungsung] = [
         "f": Jungsung.A,
         "fd": Jungsung.Ae, "df": Jungsung.Ae,
@@ -53,7 +50,6 @@ enum SemoiLayout {
         "d": Jungsung.I,
     ]
 
-    /// 종성 레이아웃
     static let jongsungLayout: [String: Jongsung] = [
         "x": Jongsung.Kiyeok,
         "xa": Jongsung.Ssangkiyeok, "ax": Jongsung.Ssangkiyeok,
@@ -84,7 +80,6 @@ enum SemoiLayout {
         "s;": Jongsung.Hieuh, ";s": Jongsung.Hieuh,
     ]
 
-    /// 기타 기호, 숫자 레이아웃
     static let etcLayout: [String: String] = [
         "p": ";",
         "P": ":",

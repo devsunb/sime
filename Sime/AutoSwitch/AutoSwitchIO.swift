@@ -1,28 +1,18 @@
 import Carbon
 import InputMethodKit
 
-// MARK: - KeystrokeRewriter
-
-/// 앱에 이미 들어간 글자를 지우고 다시 쓴다.
-///
-/// 지우기는 키 이벤트로 보내야 터미널에서도 듣는다. IMK의 insertText는 바로 들어가고 보낸 키 이벤트는
-/// 큐 뒤에 붙으므로, 지우기 뒤에 표시 키(F20)를 보내 두고 그 키가 돌아왔을 때 글을 넣는다.
-/// 그 사이에 들어온 사용자 키는 붙잡았다가 순서대로 다시 보낸다.
+// 지우기는 키 이벤트로 보내야 터미널도 듣고, insertText는 보낸 키 이벤트를 앞지르므로 표시 키가 돌아온 뒤에 넣는다
 final class KeystrokeRewriter {
-    /// 입력기가 꺼졌다 켜지면 표시 키가 다른 입력 컨트롤러에 올 수 있어, 컨트롤러들이 하나를 함께 쓴다.
+    // 입력기가 꺼졌다 켜지면 표시 키가 다른 컨트롤러에 올 수 있다
     static let shared = KeystrokeRewriter()
 
     static let backspaceKeyCode: CGKeyCode = 0x33
     static let returnKeyCode: CGKeyCode = 0x24
     static let tabKeyCode: CGKeyCode = 0x30
     static let sentinelKeyCode: CGKeyCode = 0x5A
-    /// Sime이 보낸 키 이벤트 표시. 이벤트 탭이 자기가 보낸 키를 다시 다루지 않게 한다.
     static let marker: Int64 = 0x5349_4D45
-    /// 세션을 거치지 않고 앱에 그대로 넘길 키의 표시. 판정을 마친 경계 키를 다시 보낼 때 쓴다.
     static let passMarker: Int64 = 0x5349_4D50
-    /// 표시 키를 기다리는 시간. 지울 글자가 많으면 늘린다.
     static func timeout(forDeleting count: Int) -> TimeInterval { 1.0 + 0.01 * Double(count) }
-    /// 붙잡을 수 있는 사용자 키 수. 넘으면 바꾸기를 멈춘다.
     static let maxQueued = 64
 
     struct QueuedKey {
@@ -36,7 +26,6 @@ final class KeystrokeRewriter {
         let then: BoundaryKey?
         let client: IMKTextInput
         let bundle: String?
-        /// 바꾸는 중에 입력기가 꺼졌다. 표시 키를 받은 입력 칸이 같은 앱이면 그 칸에 글을 넣는다.
         var detached = false
         var queued: [QueuedKey]
         let generation: Int
@@ -47,10 +36,8 @@ final class KeystrokeRewriter {
 
     var isBusy: Bool { pending != nil }
 
-    /// queued는 이미 붙잡아 둔 사용자 키(경계 키를 기다리는 동안 친 키)다. 바꾼 뒤 차례대로 다시 보낸다.
     func start(deleteCount: Int, text: String, then: BoundaryKey?, client: IMKTextInput, queued: [QueuedKey] = []) {
         guard pending == nil else {
-            // 한글은 넣지 못해도 경계 키(Enter)는 잃지 않는다
             Log.shared.error("[AutoSwitch] 바꾸는 중에 다른 바꾸기가 들어옴")
             postBoundary(then)
             replay(queued)
@@ -71,11 +58,9 @@ final class KeystrokeRewriter {
         }
     }
 
-    /// 바꾸는 중이면 이 이벤트를 먹을지(true) 앱에 넘길지(false)를 돌려주고, 바꾸는 중이 아니면 nil을 돌려준다.
-    /// client는 이 이벤트를 받은 입력 칸이다.
     func intercept(_ event: NSEvent, client: IMKTextInput?) -> Bool? {
         guard var current = pending else {
-            // 멈춘 바꾸기의 표시 키가 늦게 와도 앱에 넘기지 않는다. Emacs는 F20을 잘라 내기(clipboard-kill-region)로 쓴다
+            // Emacs는 F20을 잘라 내기(clipboard-kill-region)로 쓰므로 늦게 온 표시 키도 먹는다
             guard event.type == .keyDown, CGKeyCode(event.keyCode) == Self.sentinelKeyCode else { return nil }
             Log.shared.info("[Stats] late-sentinel")
             return true
@@ -120,8 +105,7 @@ final class KeystrokeRewriter {
         return true
     }
 
-    /// 입력기가 꺼져도 바꾸기를 멈추지 않는다. 지우기는 이미 앱에 보냈으므로, 멈추면 영문만 지워지고 한글은
-    /// 들어가지 않는다. Slack처럼 지우는 사이에 입력기를 껐다 켜는 앱이 있다. 표시 키가 끝내 오지 않으면 expire가 멈춘다.
+    // Slack은 지우는 사이에 입력기를 껐다 켜므로, 여기서 멈추면 영문만 지워지고 한글은 들어가지 않는다
     func detach() {
         guard pending != nil, pending?.detached == false else { return }
         pending?.detached = true
@@ -160,29 +144,25 @@ final class KeystrokeRewriter {
         for key in keys { post(key.keyCode, flags: key.flags) }
     }
 
-    /// 경계 키를 붙잡을 때 보내는 표시 키(F17). 입력기에 돌아오면 그 앞의 키를 앱이 모두 넘긴 것이다.
-    /// 바꾸기의 표시 키(F20)와 따로 두어, 그사이 바꾸기가 시작되어도 서로의 표시 키로 읽지 않는다.
+    // 바꾸기의 표시 키(F20)와 다른 키를 써야 그사이 바꾸기가 시작되어도 서로의 표시 키로 읽지 않는다
     static let syncKeyCode: CGKeyCode = 0x40
 
     func postSync() {
         post(Self.syncKeyCode)
     }
 
-    /// 판정을 마친 키를 세션을 거치지 않고 앱에 보낸다. 입력기에 온 이벤트에서는 표시(eventSourceUserData)를
-    /// 읽을 수 없어, 보낸 키 코드를 기억했다가 같은 키가 오면 세션에 넘기지 않는다(takePassThrough).
+    // 입력기에 온 NSEvent에서는 eventSourceUserData를 읽을 수 없어 보낸 키 코드를 기억한다
     func passThrough(_ key: QueuedKey) {
         passing.append((key.keyCode, key.flags.intersection(Self.modifierMask), Date()))
         post(key.keyCode, flags: key.flags, marker: Self.passMarker)
     }
 
-    /// 다시 보낸 키를 알아볼 때 보는 수정키. 탭의 CGEvent에는 장치 비트가 섞여 있다.
+    // 탭의 CGEvent flags에는 장치 비트가 섞여 있다
     private static let modifierMask: CGEventFlags = [.maskShift, .maskControl, .maskAlternate, .maskCommand]
     private var passing: [(keyCode: CGKeyCode, flags: CGEventFlags, time: Date)] = []
-    /// 보낸 키가 입력기에 오지 않는 앱(조합 키를 먼저 가져가는 Emacs)도 있어, 이만큼 지나면 잊는다.
+    // Emacs처럼 조합 키를 먼저 가져가 보낸 키가 입력기에 오지 않는 앱이 있다
     static let passThroughLimit: TimeInterval = 0.5
 
-    /// 이 키가 passThrough로 보낸 키면 기억에서 지우고 true를 돌려준다. 키는 보낸 차례로 오므로, 맞는 키 앞의
-    /// 기억은 앱이 먼저 가져가 입력기에 오지 않은 키라 함께 지운다.
     func takePassThrough(_ keyCode: CGKeyCode, flags: CGEventFlags) -> Bool {
         passing.removeAll { Date().timeIntervalSince($0.time) > Self.passThroughLimit }
         let flags = flags.intersection(Self.modifierMask)
@@ -191,7 +171,6 @@ final class KeystrokeRewriter {
         return true
     }
 
-    /// 키 이벤트를 보내는 곳. 테스트는 시스템에 키를 보내지 않도록 바꾼다.
     var poster: (CGKeyCode, CGEventFlags, Int64) -> Void = KeystrokeRewriter.postEvent
 
     private func post(_ keyCode: CGKeyCode, flags: CGEventFlags = [], marker: Int64 = KeystrokeRewriter.marker) {
@@ -233,14 +212,9 @@ final class KeystrokeRewriter {
     }
 }
 
-// MARK: - PreviewPanel
-
-/// 영문으로 치는 동안 커서 아래에 한글 조합을 보인다.
 final class PreviewPanel {
     private let padding = NSSize(width: 6, height: 3)
-    /// 숨어 있던 미리보기를 띄우기 전에 기다리는 시간. 앱의 명령 키 알림(drop)은 키보다 늦게 오므로,
-    /// 그 사이 알림이 오면(hide) 띄우지 않아 명령 키에서 미리보기가 잠깐 떴다 사라지지 않는다.
-    /// 이미 떠 있으면 기다리지 않고 바로 고친다.
+    // 편집기의 drop 알림이 키보다 늦게 와서, 명령 키에서 미리보기가 잠깐 떴다 사라지지 않게 기다린다
     static let appearDelay: TimeInterval = 0.1
     private var pending: DispatchWorkItem?
 

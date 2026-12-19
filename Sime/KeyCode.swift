@@ -1,7 +1,5 @@
 import Foundation
 
-// MARK: - KeyCode Constants
-
 enum KeyCode {
     static let enter: UInt16 = 0x24
     static let keypadEnter: UInt16 = 0x4C
@@ -31,7 +29,6 @@ enum KeyCode {
     static let f11: UInt16 = 0x67
     static let f12: UInt16 = 0x6F
 
-    /// 한영 자동 모드에서 치던 단어를 확정한 뒤 다시 보내는 이동 키
     static let moveKeys: Set<UInt16> = [leftArrow, rightArrow, downArrow, upArrow, home, end, pageUp, pageDown]
 
     static let compositionKeys: Set<UInt16> = [
@@ -43,9 +40,7 @@ enum KeyCode {
 }
 
 extension SessionKey {
-    /// 이벤트 탭에서 확정할 경계 키. Chromium은 조합 중인 글이 없으면 입력기가 먹은 키도 keydown으로 페이지에
-    /// 넘겨, 입력기에서 확정하면 앱이 키를 먼저 받는다(Enter는 채팅을 보내고, Tab은 포커스를, 이동 키는 커서를
-    /// 옮긴 뒤 바꾸기가 엉뚱한 자리를 지운다). 조합 키가 붙은 키는 앱이 먼저 가져가 입력기에 오지 않기도 한다.
+    // Chromium은 조합 중인 글이 없으면 입력기가 먹은 키도 페이지에 넘겨, 경계 키는 앱보다 먼저 이벤트 탭에서 확정한다
     static func tapBoundary(keyCode: UInt16, modifiers: KeyModifiers) -> SessionKey? {
         switch keyCode {
         case KeyCode.enter, KeyCode.keypadEnter: return .enter(modifiers.subtracting([.function, .numericPad]))

@@ -1,7 +1,5 @@
 import Foundation
 
-// MARK: - Composition
-
 struct Composition: CustomDebugStringConvertible {
     var chosung: String = ""
     var jungsung: String = ""

@@ -1,7 +1,5 @@
 import XCTest
 
-/// 동작 설명 문서(docs/auto-switch.html)에 넣을 장면을 실제 세션으로 돌려 JSON으로 쓴다.
-/// SIME_TRACE_OUT 환경 변수가 있을 때만 돈다(scripts/auto-switch-traces.sh).
 final class AutoSwitchTraceExport: XCTestCase {
     struct Step: Encodable {
         let key: String
@@ -26,7 +24,6 @@ final class AutoSwitchTraceExport: XCTestCase {
         let orders: [Order]
     }
 
-    /// 장면 키. ␣ Space, ⏎ Enter, ⌫ Backspace, ⇄ 바꾸기 키(F19), 나머지는 글자
     static let scenes: [(String, String)] = [
         ("auto", "dkssud␣"), ("english", "hello␣"), ("particle", "Emacsdpaks␣"), ("ambiguous", "rk␣⇄"),
         ("flipTyping", "rhks⇄⇄␣"), ("enter", "dkssud⏎"), ("number", "3ro␣"), ("symbol", "+enqjftlr␣"),
