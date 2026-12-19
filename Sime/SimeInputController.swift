@@ -191,6 +191,10 @@ open class SimeInputController: IMKInputController {
         return false
     }
 
+    private static func hasInlineCompletion(_ client: IMKTextInput) -> Bool {
+        client.bundleIdentifier().map(OptHandler.shared.inlineCompletionApps.contains) ?? false
+    }
+
     private static func isTyping(keyCode: UInt16, flags: CGEventFlags) -> Bool {
         if flags.contains(.maskCommand) || flags.contains(.maskAlternate) || flags.contains(.maskControl) { return false }
         if keyCode == KeyCode.enter || keyCode == KeyCode.keypadEnter || keyCode == KeyCode.tab { return false }
@@ -535,7 +539,8 @@ open class SimeInputController: IMKInputController {
                 rewriter.replay(wait.queued)
                 return
             }
-            rewriter.start(deleteCount: delete, text: insert, then: then, client: client, queued: wait.queued)
+            rewriter.start(deleteCount: delete, text: insert, then: then, client: client, queued: wait.queued,
+                           verifiesCursor: Self.hasInlineCompletion(client))
         case let .insert(text):
             (wait.sender as? IMKTextInput)?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
             rewriter.replay(wait.queued)
@@ -662,7 +667,8 @@ open class SimeInputController: IMKInputController {
                 return false
             }
             Log.shared.debug("[AutoSwitch] rewrite delete=\(delete) insert=\(insert.count)")
-            rewriter.start(deleteCount: delete, text: insert, then: then, client: client)
+            rewriter.start(deleteCount: delete, text: insert, then: then, client: client,
+                           verifiesCursor: Self.hasInlineCompletion(client))
             return true
         }
     }

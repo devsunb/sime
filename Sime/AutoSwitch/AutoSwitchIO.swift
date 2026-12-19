@@ -21,6 +21,7 @@ final class KeystrokeRewriter {
     }
 
     private struct Pending {
+        let deleteCount: Int
         var remainingBackspaces: Int
         let text: String
         let then: BoundaryKey?
@@ -29,6 +30,8 @@ final class KeystrokeRewriter {
         var detached = false
         var queued: [QueuedKey]
         let generation: Int
+        var expectedCursor: Int?
+        var resent = false
     }
 
     private var pending: Pending?
@@ -36,7 +39,8 @@ final class KeystrokeRewriter {
 
     var isBusy: Bool { pending != nil }
 
-    func start(deleteCount: Int, text: String, then: BoundaryKey?, client: IMKTextInput, queued: [QueuedKey] = []) {
+    func start(deleteCount: Int, text: String, then: BoundaryKey?, client: IMKTextInput, queued: [QueuedKey] = [],
+               verifiesCursor: Bool = false) {
         guard pending == nil else {
             Log.shared.error("[AutoSwitch] 바꾸는 중에 다른 바꾸기가 들어옴")
             postBoundary(then)
@@ -49,8 +53,10 @@ final class KeystrokeRewriter {
         }
         generation += 1
         let current = generation
-        pending = Pending(remainingBackspaces: deleteCount, text: text, then: then, client: client,
-                          bundle: client.bundleIdentifier(), queued: queued, generation: current)
+        let cursor = verifiesCursor ? client.selectedRange().location : NSNotFound
+        pending = Pending(deleteCount: deleteCount, remainingBackspaces: deleteCount, text: text, then: then, client: client,
+                          bundle: client.bundleIdentifier(), queued: queued, generation: current,
+                          expectedCursor: cursor == NSNotFound || cursor < deleteCount ? nil : cursor - deleteCount)
         for _ in 0..<deleteCount { post(Self.backspaceKeyCode) }
         post(Self.sentinelKeyCode)
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.timeout(forDeleting: deleteCount)) { [weak self] in
@@ -72,11 +78,21 @@ final class KeystrokeRewriter {
         }
         let keyCode = CGKeyCode(event.keyCode)
         if keyCode == Self.backspaceKeyCode, current.remainingBackspaces > 0 {
+            Log.shared.debug("[AutoSwitch] rewrite backspace remaining=\(current.remainingBackspaces) cursor=\(client?.selectedRange().location ?? -1)")
             current.remainingBackspaces -= 1
             pending = current
             return false
         }
         if keyCode == Self.sentinelKeyCode {
+            if let missing = missingBackspaces(current) {
+                Log.shared.info("[Stats] resend-delete count=\(missing) client=\(current.bundle ?? "nil")")
+                current.remainingBackspaces = missing
+                current.resent = true
+                pending = current
+                for _ in 0..<missing { post(Self.backspaceKeyCode) }
+                post(Self.sentinelKeyCode)
+                return true
+            }
             pending = nil
             if current.remainingBackspaces > 0 {
                 Log.shared.error("[AutoSwitch] 지우기 \(current.remainingBackspaces)개가 돌아오지 않은 채 표시 키가 옴")
@@ -112,8 +128,15 @@ final class KeystrokeRewriter {
         Log.shared.debug("[AutoSwitch] 바꾸는 중에 입력기가 꺼짐, 표시 키를 기다림")
     }
 
+    private func missingBackspaces(_ current: Pending) -> Int? {
+        guard let expected = current.expectedCursor, !current.resent, !current.detached else { return nil }
+        let cursor = current.client.selectedRange().location
+        guard cursor != NSNotFound, cursor > expected, cursor - expected <= current.deleteCount else { return nil }
+        return cursor - expected
+    }
+
     private func finish(text: String, then: BoundaryKey?, client: IMKTextInput, queued: [QueuedKey]) {
-        Log.shared.debug("[AutoSwitch] rewrite done insert=\(text.count) replay=\(queued.count)")
+        Log.shared.debug("[AutoSwitch] rewrite done insert=\(text.count) replay=\(queued.count) cursor=\(client.selectedRange().location)")
         client.insertText(text, replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
         postBoundary(then)
         replay(queued)
