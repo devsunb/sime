@@ -24,6 +24,8 @@ sh build.sh   # Release 빌드, 서명, ~/Library/Input Methods/Sime.app 에 설
 
 `build.sh`는 검사(`./check`)가 통과해야 빌드와 설치로 넘어가고, 어느 단계든 실패하면 설치된 Sime는 그대로 둠.
 
+재부팅 뒤 ssh로 들어간 셸에서는 로그인 키체인을 쓰지 못해 서명이 `errSecInternalComponent`로 실패할 수 있음(macOS 27.2.1에서 확인). 그 Mac의 화면에서 연 터미널에서 실행함.
+
 검사는 `./check`로 돌림. 전체 테스트를 돌리고, 장면 페이지(`docs/auto-switch.html`)의 데이터가 지금 엔진과 같은지 봄. `./check --full`은 빈 DerivedData에서 빌드함.
 
 ### 2. 입력 소스 추가
