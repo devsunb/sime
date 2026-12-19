@@ -1,8 +1,4 @@
 #!/bin/bash
-#
-# Sime 메뉴바 아이콘 생성 스크립트
-# 시스템 한국어 입력기와 동일한 형식: 16×16 + 32×32 멀티 해상도 TIFF
-#
 
 set -e
 
@@ -18,7 +14,6 @@ echo "=== Sime 메뉴바 아이콘 생성 ==="
 ICON_TIFF="$RESOURCES_DIR/icon.tiff"
 TEMP_DIR=$(mktemp -d)
 
-# SVG → PNG 변환 함수
 svg_to_png() {
   local svg_file="$1"
   local png_file="$2"
@@ -36,7 +31,6 @@ svg_to_png() {
   fi
 }
 
-# 16x16 (1x @ 72 DPI) 생성
 echo "  → 16×16 @ 72 DPI"
 TEMP_16="$TEMP_DIR/icon_16.png"
 cat > "$TEMP_DIR/icon_16.svg" <<SVGEOF
@@ -47,7 +41,6 @@ cat > "$TEMP_DIR/icon_16.svg" <<SVGEOF
 SVGEOF
 svg_to_png "$TEMP_DIR/icon_16.svg" "$TEMP_16" 16 72
 
-# 32x32 (2x @ 144 DPI) 생성
 echo "  → 32×32 @ 144 DPI (Retina)"
 TEMP_32="$TEMP_DIR/icon_32.png"
 cat > "$TEMP_DIR/icon_32.svg" <<SVGEOF
@@ -58,18 +51,15 @@ cat > "$TEMP_DIR/icon_32.svg" <<SVGEOF
 SVGEOF
 svg_to_png "$TEMP_DIR/icon_32.svg" "$TEMP_32" 32 144
 
-# 개별 TIFF로 변환 후 DPI 설정
 TEMP_TIFF_16="$TEMP_DIR/icon_16.tiff"
 TEMP_TIFF_32="$TEMP_DIR/icon_32.tiff"
 
 sips -s format tiff -s dpiWidth 72 -s dpiHeight 72 "$TEMP_16" --out "$TEMP_TIFF_16" >/dev/null 2>&1
 sips -s format tiff -s dpiWidth 144 -s dpiHeight 144 "$TEMP_32" --out "$TEMP_TIFF_32" >/dev/null 2>&1
 
-# 멀티 해상도 TIFF 생성
 echo "  → 멀티 해상도 TIFF 병합"
 tiffutil -cat "$TEMP_TIFF_16" "$TEMP_TIFF_32" -out "$ICON_TIFF"
 
-# 정리
 rm -rf "$TEMP_DIR"
 
 echo ""

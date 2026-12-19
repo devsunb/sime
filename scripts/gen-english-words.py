@@ -1,18 +1,4 @@
 #!/usr/bin/env python3
-"""한영 자동 모드(keyboard=2)가 쓰는 영어 단어 목록을 만든다.
-
-출력: Sime/AutoSwitch/EnglishWordList.swift
-
-입력:
-- /usr/share/dict/words: macOS의 Webster's 2nd (public domain), 네 글자 이상만 쓴다.
-- HaneulKeyboard의 curated 목록 (english_common: NGSL 1.2, CC BY-SA 4.0 /
-  english_supplement: Apache-2.0). --haneul-dir로 받은 파일 폴더를 준다.
-- 이 파일 안의 짧은 기능어와 기술 약어 목록.
-- 한국어 글 폴더(--korean-corpus): 한글 어절을 두벌식 키로 풀어, 한국어와 겹치는
-  영어 단어를 빼거나 문맥 판정 목록으로 옮기는 데만 쓴다. 글 자체는 출력에 들어가지 않는다.
-
-두벌식으로 조합했을 때 낱자모가 남는 단어는 판정에서 늘 영어이므로 목록에 넣지 않는다.
-"""
 import argparse
 import pathlib
 import re
@@ -46,11 +32,10 @@ str int ptr ref obj arg args param util lib bin etc var usr opt dev api cli url 
 jsx css html json yaml toml md txt pdf png svg sql db ui ux id ids io os ok vim nvim emacs tmux zsh bash fish kanata
 espanso todo wip nit pr prs ci cd""".split()
 
-# 흔한 한국어 어절이나 자모 표현과 키가 같은 명령과 단어. 영어 목록에 넣지 않아 한글로 바꾼다.
-# 명령으로 칠 때는 zsh, nvim, Emacs가 명령 키를 알려 바꾸지 않게 하고, 그 밖에서는 바꾸기 키로 되돌린다.
+# 흔한 한국어와 키가 겹쳐 한글로 둔다. 명령으로 칠 때는 zsh, nvim, Emacs가 알려 주어 바꾸지 않는다.
 KOREAN_WORDS = {'rm', 'to', 'so', 'go', 'god', 'dir', 'cmd', 'cls', 'did', 'cp', 'du', 'gh', 'sh', 'dd', 'cc', 'fd'}
 
-# 명령 이름을 모을 기본 폴더. 홈 아래 폴더(~/.local/bin, mise shims)는 개인 이름이 들어가 기본에서 뺀다.
+# 홈 아래 폴더(~/.local/bin, mise shims)는 개인 이름이 들어가 기본에서 뺀다.
 COMMAND_DIRS = ['/bin', '/sbin', '/usr/bin', '/usr/sbin', '/opt/homebrew/bin']
 
 PARTICLES = """은 는 이 가 을 를 에 의 로 으로 와 과 도 만 에서 에게 한테 까지 부터 보다 처럼 이나 나 랑 이랑 이라 라
@@ -60,7 +45,6 @@ PARTICLES = """은 는 이 가 을 를 에 의 로 으로 와 과 도 만 에서
 
 
 def compose(keys):
-    """두벌식 조합 결과와, 낱자모 없이 완성 음절만 나왔는지를 돌려준다."""
     jamo = []
     for ch in keys:
         j = KEYS.get(ch) or KEYS.get(ch.lower())
@@ -149,7 +133,6 @@ def inflect(w):
 
 
 def core_words(haneul_dir):
-    """흔한 낱말(기능어, 기술 약어, HaneulKeyboard 목록)과 그 굴절형"""
     haneul = pathlib.Path(haneul_dir)
     curated = set(read_words(haneul / 'english_common.txt')) | set(read_words(haneul / 'english_supplement.txt'))
     core = set(SHORT_WORDS) | set(TECH_WORDS)
@@ -159,16 +142,11 @@ def core_words(haneul_dir):
 
 
 def whole_word_list(core, particle_keys):
-    """영어 단어 가운데 끝이 조사 키와 같은 것(mark = ma + 가, leaks = le + 만). 조사 분리를 하지 않는다.
-
-    사전에는 굴절형이 없어(leak은 있고 leaks는 없다) 사전 낱말도 굴절형까지 본다. 다만 사전 낱말의
-    굴절형이 흔한 낱말 뒤에 조사를 붙인 꼴로도 읽히면(praus = pr + 면, tableaus = table + 면) 흔한 쪽인
-    조사 분리를 남긴다.
-    """
     def ends_with_particle(w):
         return any(w[i:] in particle_keys for i in range(1, len(w)))
 
     whole = {w for w in core if ends_with_particle(w)}
+    # /usr/share/dict/words에는 굴절형이 없어(leak은 있고 leaks는 없다) 사전 낱말도 굴절형까지 본다.
     for w in {x for x in read_words('/usr/share/dict/words') if len(x) >= 3}:
         for form in inflect(w):
             if form in whole or not ends_with_particle(form):
@@ -192,7 +170,6 @@ def korean_frequency(corpus_dir):
 
 
 def zsh_names():
-    """대화형 zsh의 alias와 함수 이름. 값은 읽지 않는다."""
     out = subprocess.run(['zsh', '-ic', 'print -l ${(k)aliases} ${(k)functions}'], stdin=subprocess.DEVNULL,
                          capture_output=True, text=True, timeout=30)
     if out.returncode != 0:
@@ -233,6 +210,7 @@ def main():
         text, clean = compose(w)
         if text is None:
             continue
+        # 조사 이를 붙여도 낱자모가 남는 단어는 판정에서 늘 영어라 목록에 넣지 않는다.
         if not clean and not compose(w + 'dl')[1]:
             continue
         hits = korean_keys.get(w, 0)
@@ -244,7 +222,6 @@ def main():
             continue
         english.add(w)
 
-    # 셸 명령(su, vi, gpg)은 영어로 둔다. 흔한 한국어 어절과 같으면(du = 여) 한글로 둔다.
     korean_words = set(KOREAN_WORDS)
     command_dirs = args.command_dir or COMMAND_DIRS
     commands = set()

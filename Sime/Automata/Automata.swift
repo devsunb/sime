@@ -1,7 +1,5 @@
 import Foundation
 
-// MARK: - Automata
-
 struct Automata {
     var keyboard: KeyboardType
     var current: [String] = []

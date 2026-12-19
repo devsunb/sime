@@ -1,8 +1,6 @@
 import Foundation
 
-/// 두벌식 키보드 레이아웃 데이터
 enum DubeolLayout {
-    /// Shift 키로 쌍자음 입력하는 초성 레이아웃
     static let shiftChosungLayout: [String: Chosung] = [
         "Q": Chosung.SsBiep,
         "W": Chosung.SsJiek,
@@ -28,8 +26,7 @@ enum DubeolLayout {
         "v": Chosung.Piep, "V": Chosung.Piep,
     ]
 
-    /// 연타로 쌍자음 입력하는 초성 레이아웃
-    static let noShiftChosungLayout: [String: Chosung] = [
+    static let doubleTapChosungLayout: [String: Chosung] = [
         "Q": Chosung.SsBiep, "qq": Chosung.SsBiep,
         "W": Chosung.SsJiek, "ww": Chosung.SsJiek,
         "E": Chosung.SsDigek, "ee": Chosung.SsDigek,
@@ -54,7 +51,6 @@ enum DubeolLayout {
         "v": Chosung.Piep, "V": Chosung.Piep,
     ]
 
-    /// 중성 레이아웃
     static let jungsungLayout: [String: Jungsung] = [
         "O": Jungsung.Yae, "oo": Jungsung.Yae,
         "P": Jungsung.Ye, "pp": Jungsung.Ye,
@@ -83,8 +79,6 @@ enum DubeolLayout {
         "ml": Jungsung.Yi, "Ml": Jungsung.Yi, "ML": Jungsung.Yi,
     ]
 
-    /// 종성 레이아웃: 연타로 쌍자음 가능
-    /// 참고: Q(ㅃ), W(ㅉ), E(ㄸ)는 종성 불가 → noJongsungKeys로 차단
     static let jongsungLayout: [String: Jongsung] = [
         "r": Jongsung.Kiyeok,
         "R": Jongsung.Ssangkiyeok, "rr": Jongsung.Ssangkiyeok,
@@ -115,12 +109,9 @@ enum DubeolLayout {
         "g": Jongsung.Hieuh, "G": Jongsung.Hieuh,
     ]
 
-    /// ㅃ, ㅉ, ㄸ 키: 종성으로 올 수 없는 쌍자음
     static let noJongsungKeys: Set<String> = ["Q", "W", "E"]
 
-    /// 연타로 종성 쌍자음을 입력할 수 있는 키
     static let doubleConsonantKeys: Set<String> = ["r", "t"]
 
-    /// 종성 쌍자음 키
     static let doubleConsonantJongsungKeys: Set<String> = ["rr", "tt"]
 }

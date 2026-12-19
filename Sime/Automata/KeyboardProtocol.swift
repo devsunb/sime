@@ -1,15 +1,10 @@
 import Foundation
 
-// MARK: - KeyboardKind
-
 enum KeyboardKind: Int {
     case dubeol = 0
     case semoi = 1
-    /// 영문으로 바로 치고, 두벌식 한글로 읽히는 단어만 경계에서 한글로 바꾼다.
     case autoSwitch = 2
 }
-
-// MARK: - KeyboardType
 
 protocol KeyboardType: AnyObject {
     var name: String { get }
@@ -28,8 +23,6 @@ protocol KeyboardType: AnyObject {
     func nfd(_ comp: Composition) -> [unichar]
     func normalization(_ comp: Composition) -> [unichar]
 }
-
-// MARK: - KeyboardType Default Implementation
 
 extension KeyboardType {
     func isHangul(_ ascii: String) -> Bool {
@@ -79,7 +72,6 @@ extension KeyboardType {
             jongIdx = Int(jong.rawValue - jongBase)
         }
 
-        // NFC: ((초성인덱스 * 588) + (중성인덱스 * 28) + 종성인덱스) + 0xAC00
         let unicode = (choIdx * 588) + (jungIdx * 28) + jongIdx + 0xAC00
         return [unichar(unicode)]
     }

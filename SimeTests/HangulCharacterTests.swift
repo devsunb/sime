@@ -1,11 +1,7 @@
 import XCTest
 
 final class HangulCharacterTests: XCTestCase {
-
-    // MARK: - Chosung Tests
-
     func testChosungRawValues() {
-        // 현대 한글 초성 유니코드 범위: 0x1100 ~ 0x1112
         XCTAssertEqual(Chosung.Giyuk.rawValue, 0x1100)
         XCTAssertEqual(Chosung.SsGiyuk.rawValue, 0x1101)
         XCTAssertEqual(Chosung.Nien.rawValue, 0x1102)
@@ -27,10 +23,7 @@ final class HangulCharacterTests: XCTestCase {
         XCTAssertEqual(Chosung.Hiek.rawValue, 0x1112)
     }
 
-    // MARK: - Jungsung Tests
-
     func testJungsungRawValues() {
-        // 현대 한글 중성 유니코드 범위: 0x1161 ~ 0x1175
         XCTAssertEqual(Jungsung.A.rawValue, 0x1161)
         XCTAssertEqual(Jungsung.Ae.rawValue, 0x1162)
         XCTAssertEqual(Jungsung.Ya.rawValue, 0x1163)
@@ -54,10 +47,7 @@ final class HangulCharacterTests: XCTestCase {
         XCTAssertEqual(Jungsung.I.rawValue, 0x1175)
     }
 
-    // MARK: - Jongsung Tests
-
     func testJongsungRawValues() {
-        // 현대 한글 종성 유니코드 범위: 0x11a8 ~ 0x11c2
         XCTAssertEqual(Jongsung.Kiyeok.rawValue, 0x11a8)
         XCTAssertEqual(Jongsung.Ssangkiyeok.rawValue, 0x11a9)
         XCTAssertEqual(Jongsung.Kiyeoksios.rawValue, 0x11aa)
@@ -87,10 +77,7 @@ final class HangulCharacterTests: XCTestCase {
         XCTAssertEqual(Jongsung.Hieuh.rawValue, 0x11c2)
     }
 
-    // MARK: - Hohwan Mapping Tests
-
     func testChosungHohwanMapping() {
-        // 초성 -> 호환 자모 매핑 테스트
         XCTAssertEqual(ChosungHohwanMap[Chosung.Giyuk], Hohwan.KIYEOK)
         XCTAssertEqual(ChosungHohwanMap[Chosung.SsGiyuk], Hohwan.SSANGKIYEOK)
         XCTAssertEqual(ChosungHohwanMap[Chosung.Nien], Hohwan.NIEUN)
@@ -113,7 +100,6 @@ final class HangulCharacterTests: XCTestCase {
     }
 
     func testJungsungHohwanMapping() {
-        // 중성 -> 호환 자모 매핑 테스트
         XCTAssertEqual(JungsungHohwanMap[Jungsung.A], Hohwan.A)
         XCTAssertEqual(JungsungHohwanMap[Jungsung.Ae], Hohwan.AE)
         XCTAssertEqual(JungsungHohwanMap[Jungsung.Ya], Hohwan.YA)
@@ -138,7 +124,6 @@ final class HangulCharacterTests: XCTestCase {
     }
 
     func testJongsungHohwanMapping() {
-        // 종성 -> 호환 자모 매핑 테스트
         XCTAssertEqual(JongsungHohwanMap[Jongsung.Kiyeok], Hohwan.KIYEOK)
         XCTAssertEqual(JongsungHohwanMap[Jongsung.Ssangkiyeok], Hohwan.SSANGKIYEOK)
         XCTAssertEqual(JongsungHohwanMap[Jongsung.Kiyeoksios], Hohwan.KIYEOK_SIOS)
@@ -161,10 +146,7 @@ final class HangulCharacterTests: XCTestCase {
         XCTAssertEqual(JongsungHohwanMap[Jongsung.Hieuh], Hohwan.HIEUH)
     }
 
-    // MARK: - Hohwan Raw Value Tests
-
     func testHohwanConsonantRawValues() {
-        // 한글 호환 자모 자음 범위: 0x3131 ~ 0x314E
         XCTAssertEqual(Hohwan.KIYEOK.rawValue, 0x3131)
         XCTAssertEqual(Hohwan.SSANGKIYEOK.rawValue, 0x3132)
         XCTAssertEqual(Hohwan.NIEUN.rawValue, 0x3134)
@@ -187,7 +169,6 @@ final class HangulCharacterTests: XCTestCase {
     }
 
     func testHohwanVowelRawValues() {
-        // 한글 호환 자모 모음 범위: 0x314F ~ 0x3163
         XCTAssertEqual(Hohwan.A.rawValue, 0x314f)
         XCTAssertEqual(Hohwan.AE.rawValue, 0x3150)
         XCTAssertEqual(Hohwan.YA.rawValue, 0x3151)

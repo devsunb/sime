@@ -1,7 +1,5 @@
 import Foundation
 
-/// 세모이 키보드 약어 데이터
-/// 키 문자는 정렬되어 있어야 함
 enum SemoiAbbreviations {
     static let abbreviations: [String: String] = [
         "nqw": " 수 없",

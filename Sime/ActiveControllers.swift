@@ -1,9 +1,6 @@
 import Foundation
 
-/// 켜진 입력기 컨트롤러를 켜진 차례로 든다. 이벤트 탭과 편집기 알림은 맨 나중에 켜진 컨트롤러(current)에 보낸다.
-/// 앱마다 컨트롤러가 따로 있어, 한 컨트롤러가 켜진 채로 다른 컨트롤러가 켜졌다 꺼질 수 있다. Emacs에서 치는 중에
-/// 알림 창이 뜨면 Hammerspoon의 컨트롤러가 Emacs 다음에 켜졌다가 꺼진다. 그때 비우지 않고 아직 켜진 Emacs 쪽으로
-/// 돌아가야, Emacs가 입력기보다 먼저 가져가는 Cmd/Opt+방향키를 이벤트 탭이 계속 붙잡는다.
+// Hammerspoon 알림처럼 잠깐 켜졌다 꺼지는 컨트롤러 뒤에는 아직 켜진 앞 컨트롤러로 돌아가야 이벤트 탭이 Emacs의 Cmd/Opt+방향키를 계속 잡는다
 final class ActivationStack<Element: AnyObject> {
     private final class Entry {
         weak var value: Element?

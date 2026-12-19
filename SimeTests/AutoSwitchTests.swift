@@ -68,7 +68,6 @@ final class AutoSwitchDetectorTests: XCTestCase {
     }
 
     func testJamoExpressionsStayEnglishButFlip() {
-        // 자모만으로 된 표현은 같은 키를 되풀이하는 명령(zz, dd, gg)과 겹쳐 영문으로 두고, 바꾸기 키의 첫 후보로 둔다
         let expected = [
             "zzz": "ㅋㅋㅋ", "zzzzzzzzzzzzzzzzzzzz": "ㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋ",
             "gg": "ㅎㅎ", "dd": "ㅇㅇ", "qq": "ㅂㅂ", "ee": "ㄷㄷ", "rr": "ㄱㄱ", "ss": "ㄴㄴ",
@@ -96,11 +95,9 @@ final class AutoSwitchDetectorTests: XCTestCase {
     }
 
     func testInflectedEnglishWordsAreNotSplit() {
-        // 사전에 없는 굴절형도 영어로 본다(leaks = le + 만이 아니다)
         for word in ["leaks", "tweaks", "streaks", "organisms"] {
             XCTAssertEqual(verdict(word), .english, word)
         }
-        // 흔한 낱말 뒤 조사로도 읽히는 드문 굴절형(praus, tableaus)은 조사로 나눈다
         XCTAssertEqual(verdict("PRaus"), .korean("면", keep: 2))
         XCTAssertEqual(verdict("tableaus"), .korean("면", keep: 5))
     }
@@ -122,7 +119,6 @@ final class AutoSwitchDetectorTests: XCTestCase {
         XCTAssertEqual(verdict("gownaus"), .korean("면", keep: 4))
         XCTAssertEqual(order("gownaus"), ["gown면", "해주면", "gownaus"])
         XCTAssertEqual(Array(order("gitdms").prefix(3)), ["git은", "햣은", "gitdms"])
-        // 통째로 읽히지 않으면 그대로 친 그대로가 둘째다
         XCTAssertEqual(Array(order("PRdmf").prefix(2)), ["PR을", "PRdmf"])
         XCTAssertEqual(Array(order("rhks").prefix(2)), ["관", "rhks"])
     }
@@ -208,7 +204,6 @@ final class AutoSwitchSessionTests: XCTestCase {
         session.handle(.space(shift: shift, time: time))
     }
 
-    /// 바꿀 단어가 없으면 커서 앞 한글 단어를 친 키열로 돌리고, 고친 뒤 Space로 다시 한글로 바꾼다
     func testFlipWithoutWordFlipsHangulBeforeCursor() {
         session.documentTail = "오늘 안녕하세오 "
         XCTAssertEqual(session.handle(.flip), .rewrite(delete: 6, insert: "dkssudgktpdh ", then: nil))
@@ -218,7 +213,6 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(space(), .rewrite(delete: 12, insert: "안녕하세요 ", then: nil))
     }
 
-    /// 커서 앞 영문 단어는 한글 후보로 바꾸고, 다시 누르면 차례를 돈다
     func testFlipWithoutWordFlipsEnglishBeforeCursor() {
         session.documentTail = "x rhks"
         XCTAssertEqual(session.handle(.flip), .rewrite(delete: 4, insert: "관", then: nil))
@@ -229,7 +223,6 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(session.handle(.flip), .rewrite(delete: 6, insert: "안녕", then: nil))
     }
 
-    /// 커서 바로 앞(공백 하나까지)에 단어가 없거나 단어 중간부터 읽었을 수 있으면 바꾸지 않는다
     func testFlipWithoutWordNeedsWordRightBeforeCursor() {
         for tail in ["안녕\n", "안녕  ", "", "안녕)", String(repeating: "a", count: AutoSwitchSession.cursorWordLength)] {
             session.documentTail = tail
@@ -240,10 +233,8 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(session.tailLength, AutoSwitchSession.cursorWordLength)
     }
 
-    /// 끊긴 뒤 이어 친 글자만으로는 깨지는데 앞 영문과 합치면 한글이면 합친다
     func testMergesFrontWhenTypedPartBreaks() {
         type("ud")
-        // 미리보기는 방금 친 글자가 아직 앱 글에 없어도 합친 글을 보인다
         XCTAssertEqual(session.preview(tail: "x dkssu", cursor: 7), "안녕")
         XCTAssertNil(session.preview(tail: "x dkssu", cursor: 7, next: "x"))
         session.documentTail = "x dkssud"
@@ -251,14 +242,12 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(space(), .rewrite(delete: 6, insert: "안녕 ", then: nil))
     }
 
-    /// 이어 친 글자만으로 한글이면 앞 영문은 그대로 둔다
     func testKeepsEnglishFrontWhenTypedPartIsKorean() {
         type("fmf")
         session.documentTail = "x APIfmf"
         XCTAssertEqual(space(), .rewrite(delete: 3, insert: "를 ", then: nil))
     }
 
-    /// 커서 뒤에 글자가 붙어 있으면 합치지 않는다
     func testDoesNotMergeInsideWord() {
         type("ud")
         session.documentTail = "x dkssud"
@@ -266,8 +255,6 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(space(), .pass)
     }
 
-    /// 바꾸기 키로 영문으로 돌린 단어를 고친 뒤 끝에서 이어 친 글자는 한글이 되어도 앞과 합치고,
-    /// 바꾸기 키로 앞만 영문으로 남길 수 있다
     func testMergesEditedWordAndFlipsToKeepFront() {
         session.documentTail = "오늘 안녕하세오"
         session.documentCursor = 8
@@ -285,7 +272,6 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(session.handle(.flip), .rewrite(delete: 4, insert: "gktpdy ", then: nil))
     }
 
-    /// 영문으로 돌린 단어 중간에서 친 글자는 판정하지 않고, 단어 시작 위치도 잊지 않는다
     func testTypingInsideEditedWordStaysEnglish() {
         session.documentTail = "오늘 안녕하세오"
         session.documentCursor = 8
@@ -299,7 +285,6 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(session.editStart, 3)
     }
 
-    /// 영문으로 돌리지 않은 다른 자리의 단어를 판정하면 단어 시작 위치를 잊는다
     func testEditStartIsForgottenElsewhere() {
         session.documentTail = "오늘 안녕하세오"
         session.documentCursor = 8
@@ -365,18 +350,15 @@ final class AutoSwitchSessionTests: XCTestCase {
     }
 
     func testParenthesesEndWord() {
-        // 괄호에 붙여 친 한국어 단어와 괄호 뒤 조사를 따로 판정한다: 설정(config)을
         type("tjfwjd")
         XCTAssertEqual(paren("("), .rewrite(delete: 6, insert: "설정(", then: nil))
         type("config")
         XCTAssertEqual(paren(")"), .pass)
         type("dmf")
         XCTAssertEqual(space(), .rewrite(delete: 3, insert: "을 ", then: nil))
-        // 빈 단어 앞의 여는 괄호는 단어의 앞 글자로 남는다: (안녕)
         type("(dkssud")
         XCTAssertEqual(session.token, "(dkssud")
         XCTAssertEqual(paren(")"), .rewrite(delete: 6, insert: "안녕)", then: nil))
-        // 영문은 그대로 넘긴다: f(x)
         type("f")
         XCTAssertEqual(paren("("), .pass)
         type("x")
@@ -385,22 +367,18 @@ final class AutoSwitchSessionTests: XCTestCase {
     }
 
     func testDocumentLagsWhileAppInsertsLate() {
-        // 바쁜 Emacs: 단어를 끝낸 키가 올 때 친 글자가 아직 없거나 앞부분만 있다
         type("dkssud")
         session.documentTail = "❯ 안녕 "
         XCTAssertTrue(session.documentLags)
         session.documentTail = "❯ dks"
         XCTAssertTrue(session.documentLags)
-        // 다 들어오면 평소대로 바꾼다
         session.documentTail = "❯ dkssud"
         XCTAssertFalse(session.documentLags)
         XCTAssertEqual(space(), .rewrite(delete: 6, insert: "안녕 ", then: nil))
-        // Vim의 idkssud: 끝 여섯 글자가 앱 글과 맞으면 기다리지 않고 i만 버린다
         type("idkssud")
         session.documentTail = "x dkssud"
         XCTAssertFalse(session.documentLags)
         XCTAssertEqual(space(), .rewrite(delete: 6, insert: "안녕 ", then: nil))
-        // 앱이 글을 알려 주지 않으면 기다리지 않는다
         type("dkssud")
         session.documentTail = nil
         XCTAssertFalse(session.documentLags)
@@ -418,12 +396,10 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(paren("("), .pass)
         XCTAssertEqual(session.handle(.flip), .rewrite(delete: 3, insert: "나(", then: nil))
         _ = session.handle(.reset)
-        // 괄호를 지우면 영문으로 남은 단어를 다시 연다
         type("dkssdu")
         XCTAssertEqual(paren("("), .pass)
         XCTAssertEqual(session.handle(.backspace), .pass)
         XCTAssertEqual(session.token, "dkssdu")
-        // 앱 글이 단어와 괄호로 끝나지 않으면 바꾸지 않는다
         _ = session.handle(.reset)
         type("ask")
         _ = paren("(")
@@ -461,12 +437,10 @@ final class AutoSwitchSessionTests: XCTestCase {
     }
 
     func testFlipKeyTogglesWithoutSpace() {
-        // 치는 중: 한 번이면 한글, 두 번이면 친 그대로. 공백은 넣지 않는다
         type("dkssud")
         XCTAssertEqual(session.handle(.flip), .rewrite(delete: 6, insert: "안녕", then: nil))
         XCTAssertEqual(session.handle(.flip), .rewrite(delete: 2, insert: "dkssud", then: nil))
         XCTAssertEqual(session.handle(.flip), .rewrite(delete: 6, insert: "안녕", then: nil))
-        // Shift 늦게 떼기 판정을 하지 않는다
         _ = session.handle(.reset)
         type("g", at: 1.0)
         _ = session.handle(.character("O", shift: true, time: 1.0))
@@ -474,7 +448,6 @@ final class AutoSwitchSessionTests: XCTestCase {
     }
 
     func testFlipKeyAfterSpaceTogglesLastWord() {
-        // 영문으로 남은 단어는 한글 후보를 모두 돈 뒤 친 그대로로, 한글로 바뀐 단어는 친 그대로부터 간다
         type("ask")
         XCTAssertEqual(space(), .pass)
         XCTAssertEqual(session.handle(.flip), .rewrite(delete: 3, insert: "나 ", then: nil))
@@ -515,7 +488,6 @@ final class AutoSwitchSessionTests: XCTestCase {
         type("w")
         XCTAssertEqual(learned, ["gownaus"])
 
-        // 친 그대로까지 돌린 단어, 고치지 않은 단어, 지운 단어는 배우지 않는다
         learned = []
         session.reset()
         type("gownaus")
@@ -536,7 +508,6 @@ final class AutoSwitchSessionTests: XCTestCase {
     }
 
     func testFlippedWordThenTyping() {
-        // 바꾼 단어 뒤에 붙여 친 글자는 새 단어다
         type("1")
         XCTAssertEqual(session.handle(.flip), .consume)
         _ = session.handle(.reset)
@@ -544,7 +515,6 @@ final class AutoSwitchSessionTests: XCTestCase {
         _ = session.handle(.flip)
         type("gktpdy")
         XCTAssertEqual(space(), .rewrite(delete: 6, insert: "하세요 ", then: nil))
-        // 친 그대로로 되돌린 단어는 Backspace로 다시 열린다(공백이 없으므로 마지막 글자가 지워진다)
         _ = session.handle(.reset)
         type("dkssud")
         _ = session.handle(.flip)
@@ -571,7 +541,6 @@ final class AutoSwitchSessionTests: XCTestCase {
             type(word)
             XCTAssertEqual(space(), .pass, word)
         }
-        // 자동으로 바꾸지 않는 꼴도 바꾸기 키로는 덩이마다 바꾸고 되돌린다
         XCTAssertEqual(session.handle(.flip), .rewrite(delete: 8, insert: "한/영 ", then: nil))
         XCTAssertEqual(session.handle(.flip), .rewrite(delete: 4, insert: "gks/영 ", then: nil))
         XCTAssertEqual(session.handle(.flip), .rewrite(delete: 2, insert: "dud ", then: nil))
@@ -584,18 +553,15 @@ final class AutoSwitchSessionTests: XCTestCase {
     }
 
     func testDocumentTailDropsKeysTheAppDidNotInsert() {
-        // Vim, evil normal mode의 i는 앱 글에 들어가지 않는다
         type("idkssud")
         session.documentTail = "x dkssud"
         XCTAssertEqual(space(), .rewrite(delete: 6, insert: "안녕 ", then: nil))
         type("ciwrmf")
         session.documentTail = "ab rmf"
         XCTAssertEqual(space(), .rewrite(delete: 3, insert: "글 ", then: nil))
-        // normal mode 명령만 친 것은 앱 글에 없으므로 건드리지 않는다
         type("gg")
         session.documentTail = "xy"
         XCTAssertEqual(space(), .pass)
-        // 앱이 알려 주지 않으면 친 키가 모두 들어갔다고 본다
         type("dkssud")
         XCTAssertEqual(space(), .rewrite(delete: 6, insert: "안녕 ", then: nil))
     }
@@ -608,7 +574,6 @@ final class AutoSwitchSessionTests: XCTestCase {
     }
 
     func testDocumentTailAcceptsDrawnTrailingSpace() {
-        // nvim이 줄 끝 공백을 listchars로 그리면 터미널은 그 글자를 알려 준다
         type("dkssud")
         XCTAssertEqual(space(), .rewrite(delete: 6, insert: "안녕 ", then: nil))
         session.documentTail = "x 안녕\u{00B7}"
@@ -636,21 +601,18 @@ final class AutoSwitchSessionTests: XCTestCase {
             type(word)
             XCTAssertEqual(space(), .pass, word)
         }
-        // 조사가 아니면 자동으로는 두고, 바꾸기 키로 뒤 덩이만 바꿀 수 있다
         type("H100rkqt")
         XCTAssertEqual(space(), .pass)
         XCTAssertEqual(session.handle(.flip), .rewrite(delete: 5, insert: "값 ", then: nil))
     }
 
     func testFlipReachesWordsGluedWithoutSpace() {
-        // 자동으로는 영문으로 두고, 바꾸기 키 한 번에 붙여 친 두 낱말로 바꾼다
         for (keys, delete, insert) in [("HTTPdycjd", 6, "요청 "), ("Simedlqfurrl", 9, "입력기 "), ("Gitwjwkdth", 8, "저장소 "),
                                        ("dkssudAPI", 10, "안녕API "), ("tjqltmAPI", 10, "서비스API ")] {
             type(keys)
             XCTAssertEqual(space(), .pass, keys)
             XCTAssertEqual(session.handle(.flip), .rewrite(delete: delete, insert: insert, then: nil), keys)
         }
-        // 전체가 한글로 읽히는 단어와 영어+조사는 그대로다
         let detector = AutoSwitchDetector(lists: .builtin)
         XCTAssertEqual(detector.flipOrder(core: "dkssudgktpdy").map { $0.hangul }, ["안녕하세요", ""])
         XCTAssertEqual(detector.candidates(core: "macOSdptj").first { $0.language == .korean }, TokenVerdict.korean("에서", keep: 5))
@@ -772,7 +734,6 @@ final class AutoSwitchSessionTests: XCTestCase {
         type("dkssud")
         XCTAssertEqual(session.preview(), "안녕")
         _ = session.handle(.reset)
-        // 영문으로 남는 단어는 한글로 읽혀도(솓) 미리보기를 띄우지 않는다
         type("the")
         XCTAssertNil(session.preview())
         _ = session.handle(.reset)
@@ -781,7 +742,6 @@ final class AutoSwitchSessionTests: XCTestCase {
     }
 
     func testCommandLikeWordsConvertAndFlipBack() {
-        // 명령, alias와 겹치는 짧은 단어도 다른 단어처럼 바로 바꾸고, 명령은 앱이 알리거나 바꾸기 키로 되돌린다
         type("dl")
         XCTAssertEqual(session.preview(), "이")
         XCTAssertEqual(space(), .rewrite(delete: 2, insert: "이 ", then: nil))
@@ -791,34 +751,28 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(space(), .rewrite(delete: 2, insert: "그 ", then: nil))
         XCTAssertEqual(session.handle(.flip), .rewrite(delete: 2, insert: "rm ", then: nil))
         _ = session.handle(.reset)
-        // 앱이 명령 키라고 알리면(reset) 그 단어는 바꾸지 않는다
         type("rm")
         _ = session.handle(.reset)
         XCTAssertEqual(space(), .pass)
     }
 
     func testHeldWordStaysEnglishButFlips() {
-        // zsh 명령줄처럼 앱이 명령이라고 알린 단어는 Space에서 바꾸지 않고, 바꾸기 키로는 바꾼다
         type("rm")
         session.holdEnglish()
         XCTAssertNil(session.preview())
         XCTAssertEqual(space(), .pass)
         XCTAssertEqual(session.handle(.flip), .rewrite(delete: 3, insert: "그 ", then: nil))
-        // 다음 단어에는 걸리지 않는다
         type("vkdlf")
         XCTAssertEqual(space(), .rewrite(delete: 5, insert: "파일 ", then: nil))
-        // 단어가 끝난 뒤 온 알림은 다음 단어에 걸지 않는다
         session.holdEnglish()
         type("dl")
         XCTAssertEqual(space(), .rewrite(delete: 2, insert: "이 ", then: nil))
-        // 치는 중에 누른 바꾸기 키도 바꾼다
         type("gks")
         session.holdEnglish()
         XCTAssertEqual(session.handle(.flip), .rewrite(delete: 3, insert: "한", then: nil))
     }
 
     func testFirstWordStaysEnglishInCommandApps() {
-        // Raycast처럼 첫 단어를 명령으로 받는 앱에서는 입력 칸 맨 앞 단어만 Space에서 영문으로 둔다
         session.holdsFirstWord = true
         type("dl")
         session.holdIfFirstWord(cursor: 1)
@@ -827,12 +781,10 @@ final class AutoSwitchSessionTests: XCTestCase {
         type("dkssud")
         session.holdIfFirstWord(cursor: 9)
         XCTAssertEqual(space(), .rewrite(delete: 6, insert: "안녕 ", then: nil))
-        // 맨 앞 단어도 바꾸기 키로는 바꾼다
         _ = session.handle(.reset)
         type("gks")
         session.holdIfFirstWord(cursor: 3)
         XCTAssertEqual(session.handle(.flip), .rewrite(delete: 3, insert: "한", then: nil))
-        // 그런 앱이 아니면 맨 앞 단어도 바꾼다
         _ = session.handle(.reset)
         session.holdsFirstWord = false
         type("dl")
@@ -841,7 +793,6 @@ final class AutoSwitchSessionTests: XCTestCase {
     }
 
     func testPlaceholderTailIsNotDocumentText() {
-        // Google Docs의 숨은 입력 칸은 폭 없는 공백 하나만 알려 준다. 그 글로 친 키를 버리지 않는다.
         XCTAssertTrue(AutoSwitchSession.isPlaceholder("\u{200B}"))
         XCTAssertTrue(AutoSwitchSession.isPlaceholder("\u{FEFF}\u{200B}"))
         XCTAssertFalse(AutoSwitchSession.isPlaceholder(""))
@@ -850,10 +801,8 @@ final class AutoSwitchSessionTests: XCTestCase {
     }
 
     func testRelayFieldIsNotDocumentText() {
-        // Chrome의 Google Docs는 숨은 칸에 방금 친 글자 하나만 남긴다(커서 1)
         XCTAssertTrue(AutoSwitchSession.isRelayField(cursor: 1, requested: 6))
         XCTAssertTrue(AutoSwitchSession.isRelayField(cursor: 0, requested: 2))
-        // 한 글자만 물을 때와 칸에 글이 쌓이는 보통 입력 칸은 그 글을 쓴다
         XCTAssertFalse(AutoSwitchSession.isRelayField(cursor: 1, requested: 1))
         XCTAssertFalse(AutoSwitchSession.isRelayField(cursor: 6, requested: 7))
     }
@@ -866,8 +815,7 @@ final class AutoSwitchSessionTests: XCTestCase {
 }
 
 final class TapBoundaryTests: XCTestCase {
-    /// Slack(Chromium)은 입력기가 먹은 ←도 페이지에 넘겨, 입력기에서 확정하면 커서가 먼저 움직인 뒤 엉뚱한 자리를
-    /// 지운다(테스트 xptmxm← -> 테스트테스트m). 수정키 없는 이동 키도 탭에서 확정한다.
+    // Chromium은 입력기가 먹은 ←도 페이지에 넘겨, 입력기에서 확정하면 엉뚱한 자리를 지운다
     func testPlainMoveKeysAreTapBoundaries() {
         XCTAssertEqual(SessionKey.tapBoundary(keyCode: KeyCode.leftArrow, modifiers: [.function, .numericPad]),
                        .move(KeyCode.leftArrow, [.function, .numericPad]))
@@ -887,7 +835,6 @@ final class TapBoundaryTests: XCTestCase {
 final class ActivationStackTests: XCTestCase {
     private final class Controller {}
 
-    /// Emacs가 켜진 채로 Hammerspoon이 뒤에 켜졌다 꺼지면 Emacs로 돌아간다(비우면 이벤트 탭이 Cmd+Left를 놓친다)
     func testFallsBackToControllerStillActive() {
         let stack = ActivationStack<Controller>()
         let center = Controller(), emacs = Controller(), hammerspoon = Controller()
@@ -902,7 +849,6 @@ final class ActivationStackTests: XCTestCase {
         XCTAssertNil(stack.current)
     }
 
-    /// 다시 켜진 컨트롤러는 맨 뒤로 가고, 놓아준 컨트롤러는 남지 않는다
     func testReactivationMovesToTopAndReleasedControllersDrop() {
         let stack = ActivationStack<Controller>()
         let first = Controller()
@@ -929,7 +875,7 @@ final class KeystrokeRewriterTests: XCTestCase {
                          keyCode: UInt16(keyCode))!
     }
 
-    /// 다시 보낸 Opt+Left를 앱(Emacs)이 먼저 가져가도, 뒤에 친 그냥 Left는 세션에 간다
+    // Emacs는 다시 보낸 Opt+Left를 입력기보다 먼저 가져갈 수 있다
     func testPassThroughMatchesModifiers() {
         let (rewriter, _) = rewriter()
         rewriter.passThrough(KeystrokeRewriter.QueuedKey(keyCode: 0x7B, flags: .maskAlternate))
@@ -937,7 +883,6 @@ final class KeystrokeRewriterTests: XCTestCase {
         XCTAssertTrue(rewriter.takePassThrough(0x7B, flags: .maskAlternate))
     }
 
-    /// 앞서 보낸 키가 입력기에 오지 않았어도 뒤에 보낸 키가 오면 알아보고, 앞의 것은 잊는다
     func testPassThroughSkipsKeysThatNeverCame() {
         let (rewriter, _) = rewriter()
         rewriter.passThrough(KeystrokeRewriter.QueuedKey(keyCode: 0x7B, flags: .maskAlternate))
@@ -946,7 +891,6 @@ final class KeystrokeRewriterTests: XCTestCase {
         XCTAssertFalse(rewriter.takePassThrough(0x7B, flags: .maskAlternate))
     }
 
-    /// 판정 기다림과 겹쳐 바꾸기가 둘이 되면, 뒤의 경계 키는 버리지 않고 보낸다
     func testSecondRewriteStillSendsItsBoundaryKey() {
         let (rewriter, posted) = rewriter()
         let client = FakeClient(bundle: "com.example.chat")
@@ -974,7 +918,7 @@ final class KeystrokeRewriterTests: XCTestCase {
         return (rewriter, { posted })
     }
 
-    /// 지우는 사이에 입력기가 꺼졌다 켜져도(Slack) 같은 앱의 새 입력 칸에 한글을 넣는다
+    // Slack은 지우는 사이에 입력기를 껐다 켤 수 있다
     func testDetachedRewriteInsertsIntoSameAppClient() {
         let (rewriter, _) = rewriter()
         let old = FakeClient(bundle: "com.example.chat")
@@ -989,7 +933,6 @@ final class KeystrokeRewriterTests: XCTestCase {
         XCTAssertFalse(rewriter.isBusy)
     }
 
-    /// 바꾸는 사이에 다른 앱으로 옮겨 갔으면 그 앱에 한글을 넣지 않고, 붙잡은 키는 다시 보낸다
     func testDetachedRewriteSkipsOtherApp() {
         let (rewriter, posted) = rewriter()
         let old = FakeClient(bundle: "com.example.chat")
@@ -1005,7 +948,6 @@ final class KeystrokeRewriterTests: XCTestCase {
         XCTAssertFalse(rewriter.isBusy)
     }
 
-    /// 입력기가 꺼지지 않았으면 바꾸기를 시작한 입력 칸에 넣는다
     func testRewriteInsertsIntoStartingClient() {
         let (rewriter, posted) = rewriter()
         let client = FakeClient(bundle: "com.example.chat")
@@ -1017,7 +959,6 @@ final class KeystrokeRewriterTests: XCTestCase {
     }
 }
 
-/// 글을 받기만 하는 입력 칸
 private final class FakeClient: NSObject, IMKTextInput {
     let bundle: String
     var inserted: [String] = []
