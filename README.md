@@ -152,6 +152,7 @@ defaults write dev.sunb.inputmethod.sime flipKey -int 80          # 바꾸기 �
 defaults write dev.sunb.inputmethod.sime shiftSpaceFlip -int 0    # Shift+Space 바꾸기 끄기 (기본 1)
 defaults write dev.sunb.inputmethod.sime preview -int 0           # 미리보기 끄기 (기본 1)
 defaults write dev.sunb.inputmethod.sime firstWordEnglishApps -array com.raycast.macos  # 첫 단어를 영문으로 둘 앱 (기본 없음)
+defaults write dev.sunb.inputmethod.sime inlineCompletionApps -array com.apple.campo  # 첫 Backspace가 자동 완성만 지우는 앱 (기본 앱 서랍)
 ```
 
 입력 메뉴에서 '한영 자동'과 '두벌식'을 고를 수 있음. 타자 연습 사이트처럼 조합하며 쳐야 하는 곳에서는 두벌식으로 바꿈.
