@@ -14,6 +14,11 @@ else
     echo "remove-abc: 지금 고른 입력 소스가 Sime가 아님. Sime를 고르고 영문이 들어가는지 본 뒤 다시 실행" >&2
     exit 1
   fi
+  if ! { defaults read "$domain" "$key"; defaults read com.apple.inputsources AppleEnabledThirdPartyInputSources; } 2>/dev/null |
+    grep -q dev.sunb.inputmethod.sime; then
+    echo "remove-abc: 켜진 입력 소스 목록에 Sime가 없음. 시스템 설정의 입력 소스에서 한국어 - 선비를 추가한 뒤 다시 실행" >&2
+    exit 1
+  fi
   f=$(mktemp -t HIToolbox)
   defaults export "$domain" "$f"
   cp "$f" "$f.bak"
