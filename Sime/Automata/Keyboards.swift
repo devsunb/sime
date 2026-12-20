@@ -9,12 +9,13 @@ class Keyboard: KeyboardType {
     var abbreviations: [String: String] = [:]
     let timingManager: InputTimingManager
 
-    init() {
+    init(clock: TimeProvider = SystemTimeProvider()) {
         let opts = OptHandler.shared
         let doubleKeyThreshold = opts.dubeolDouble > 0 ? opts.dubeolDouble : 150
         timingManager = InputTimingManager(
             inputDeltaThreshold: TimeInterval(opts.inputDeltaThreshold),
-            doubleKeyThreshold: TimeInterval(doubleKeyThreshold)
+            doubleKeyThreshold: TimeInterval(doubleKeyThreshold),
+            timeProvider: clock
         )
         setupNotifications()
     }

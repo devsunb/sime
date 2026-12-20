@@ -3,8 +3,8 @@ import Foundation
 final class KeyboardDubeol: Keyboard {
     private var doubleConsonant: Bool = false
 
-    override init() {
-        super.init()
+    override init(clock: TimeProvider = SystemTimeProvider()) {
+        super.init(clock: clock)
         name = "두벌식"
         doubleConsonant = OptHandler.shared.dubeolDouble > 0
         chosungLayout = doubleConsonant ? DubeolLayout.doubleTapChosungLayout : DubeolLayout.shiftChosungLayout
@@ -41,7 +41,12 @@ final class KeyboardDubeol: Keyboard {
             return false
         }
         guard comp.chosung.isEmpty || comp.jungsung.isEmpty else { return false }
-        return chosungLayout[comp.chosung + current[i]] != nil
+        guard chosungLayout[comp.chosung + current[i]] != nil else { return false }
+        if doubleConsonant, !comp.chosung.isEmpty, !timingManager.isDoubleKeyInputFast(at: i) {
+            comp.done = true
+            return false
+        }
+        return true
     }
 
     override func jungsungProc(comp: inout Composition, nobreak: Bool, current: [String], i: Int) -> Bool {

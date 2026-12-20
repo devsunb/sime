@@ -401,7 +401,7 @@ final class HangulIntegrationTests: XCTestCase {
         hangul.flush()
 
         let committed = hangul.consumeCommit()
-        XCTAssertFalse(committed.isEmpty)
+        XCTAssertEqual(String(utf16CodeUnits: committed, count: committed.count), "한글")
 
         hangul.stop()
     }
