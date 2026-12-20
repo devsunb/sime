@@ -181,8 +181,8 @@ final class AutoSwitchSession {
         lastShiftedCharacterTime = nil
     }
 
-    func handle(_ key: SessionKey) -> SessionAction {
-        tail = documentTail
+    func handle(_ key: SessionKey, documentCaughtUp: Bool = true) -> SessionAction {
+        tail = documentCaughtUp ? documentTail : nil
         documentTail = nil
         cursor = documentCursor
         documentCursor = nil
