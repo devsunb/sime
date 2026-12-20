@@ -8,7 +8,6 @@ _sime_command_key() {
   \"* | \'* | \$\'*) return 0 ;;
   esac
   notifyutil -p dev.sunb.inputmethod.sime.hold &!
-  [[ -n $REX_BLOCK && -w $TTY ]] && print -rn -- $'\e]52;e;sime-hold\a' >$TTY
 }
 
 _sime_typeahead() {
