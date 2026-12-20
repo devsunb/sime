@@ -12,6 +12,10 @@ esac
 
 python3 -I scripts/check_static.py || exit 1
 
+install_log="$(mktemp -t sime-check-install)"
+python3 -I scripts/test_install.py >"$install_log" 2>&1 &
+install_test=$!
+
 zsh_log="$(mktemp -t sime-check-zsh)"
 zsh_key="$(cat Sime/sime.zsh scripts/test_sime_zsh.py /bin/zsh | shasum | cut -d' ' -f1)"
 zsh_pass=build/zsh-test.pass
@@ -55,9 +59,10 @@ embedded = json.loads(html[begin:html.index("</script>", begin)])
 sys.exit(0 if embedded == json.load(open(traces_path, encoding="utf-8")) else 1)
 EOF
 
+wait "$install_test" || { tail -30 "$install_log" >&2; fail "설치 테스트 실패. 전체 로그: $install_log"; }
 if [ -n "$zsh_test" ]; then
   wait "$zsh_test" || { tail -30 "$zsh_log" >&2; fail "zsh 통합 테스트 실패. 전체 로그: $zsh_log"; }
   echo "$zsh_key" >"$zsh_pass"
 fi
-rm -f "$log" "$zsh_log"
+rm -f "$log" "$zsh_log" "$install_log"
 echo "check: 통과 (테스트 $passed개, $SECONDS초)"
