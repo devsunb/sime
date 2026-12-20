@@ -147,6 +147,7 @@ defaults write dev.sunb.inputmethod.sime keyboard -int 2
 - zsh, nvim, Emacs evil 같은 프로그램이 명령 키라고 알려 주면 그 단어는 자동으로 바꾸지 않음
   - zsh는 앱에 든 통합 파일(`Sime.app/Contents/Resources/sime.zsh`)을 읽으면 알림을 보냄. 명령이 도는 동안 2초 안에 미리 친 명령도 자동으로 바꾸지 않음
 - Raycast처럼 첫 단어를 명령으로 받는 앱은 설정(`firstWordEnglishApps`)에 넣으면 입력 칸 맨 앞 단어를 영문으로 둠
+  - 그 앱에서도 이름이 설정(`firstWordEnglishFields`)의 글로 시작하는 입력 칸만 영문으로 둠. 기본값은 Raycast 루트 검색 칸이라 클립보드 기록 같은 다른 칸의 첫 단어는 한글로 바꿈
 
 판정 규칙, 알림을 거는 법, 알려진 한계는 [docs/auto-switch.org](docs/auto-switch.org)에 정리함. `docs/auto-switch.html`을 브라우저로 열면 장면마다 키를 하나씩 눌러 볼 수 있음.
 
@@ -155,6 +156,7 @@ defaults write dev.sunb.inputmethod.sime flipKey -int 80          # 바꾸기 �
 defaults write dev.sunb.inputmethod.sime shiftSpaceFlip -int 0    # Shift+Space 바꾸기 끄기 (기본 1)
 defaults write dev.sunb.inputmethod.sime preview -int 0           # 미리보기 끄기 (기본 1)
 defaults write dev.sunb.inputmethod.sime firstWordEnglishApps -array com.raycast.macos  # 첫 단어를 영문으로 둘 앱 (기본 없음)
+defaults write dev.sunb.inputmethod.sime firstWordEnglishFields -array "Search for apps or commands"  # 그 앱에서 첫 단어를 영문으로 둘 입력 칸 이름의 앞부분 (기본 Raycast 루트 검색 칸, 빈 배열이면 모든 칸)
 defaults write dev.sunb.inputmethod.sime inlineCompletionApps -array com.apple.campo  # 첫 Backspace가 자동 완성만 지우는 앱 (기본 앱 서랍)
 ```
 

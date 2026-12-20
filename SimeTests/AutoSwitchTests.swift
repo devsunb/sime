@@ -792,6 +792,22 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(space(), .rewrite(delete: 2, insert: "이 ", then: nil))
     }
 
+    func testFirstWordStaysEnglishOnlyInCommandFields() {
+        session.holdsFirstWord = true
+        session.firstWordFields = ["Search for apps or commands"]
+        type("dl")
+        session.holdIfFirstWord(cursor: 1) { ["Search for apps or commands\u{2026}"] }
+        XCTAssertEqual(space(), .pass)
+        _ = session.handle(.reset)
+        type("dl")
+        session.holdIfFirstWord(cursor: 1) { ["Type to filter entries\u{2026}"] }
+        XCTAssertEqual(space(), .rewrite(delete: 2, insert: "이 ", then: nil))
+        _ = session.handle(.reset)
+        type("dl")
+        session.holdIfFirstWord(cursor: 1) { [] }
+        XCTAssertEqual(space(), .rewrite(delete: 2, insert: "이 ", then: nil))
+    }
+
     func testPlaceholderTailIsNotDocumentText() {
         XCTAssertTrue(AutoSwitchSession.isPlaceholder("\u{200B}"))
         XCTAssertTrue(AutoSwitchSession.isPlaceholder("\u{FEFF}\u{200B}"))

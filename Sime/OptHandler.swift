@@ -23,6 +23,7 @@ final class OptHandler: NSObject {
         static let flipKey = "flipKey"
         static let shiftSpaceFlip = "shiftSpaceFlip"
         static let firstWordEnglishApps = "firstWordEnglishApps"
+        static let firstWordEnglishFields = "firstWordEnglishFields"
         static let inlineCompletionApps = "inlineCompletionApps"
     }
 
@@ -61,6 +62,7 @@ final class OptHandler: NSObject {
             Keys.preview: 1,
             Keys.flipKey: 0x50,
             Keys.shiftSpaceFlip: 1,
+            Keys.firstWordEnglishFields: ["Search for apps or commands"],
             Keys.inlineCompletionApps: ["com.apple.campo"]
         ])
     }
@@ -97,6 +99,10 @@ final class OptHandler: NSObject {
 
     var firstWordEnglishApps: [String] {
         defaults.stringArray(forKey: Keys.firstWordEnglishApps) ?? []
+    }
+
+    var firstWordEnglishFields: [String] {
+        defaults.stringArray(forKey: Keys.firstWordEnglishFields) ?? []
     }
 
     var inlineCompletionApps: [String] {
