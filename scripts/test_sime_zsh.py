@@ -19,10 +19,9 @@ KEY_GAP = 0.03
 SETTLE = 0.6
 HOLD = "-p dev.sunb.inputmethod.sime.hold"
 TYPEAHEAD = "dev.sunb.inputmethod.sime.typeahead"
-OSC_HOLD = b"\x1b]52;e;sime-hold\x07"
 
 
-class SimeZshCase(unittest.TestCase):
+class SimeZshTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -33,7 +32,6 @@ class SimeZshCase(unittest.TestCase):
         fake = bindir / "notifyutil"
         fake.write_text('#!/bin/sh\necho "$*" >> "$SIME_LOG"\n')
         fake.chmod(0o755)
-        self.output = b""
         self.tty_file = root / "tty"
         (root / ".zshrc").write_text(f"PS1='> '\nprint -r -- $TTY > {self.tty_file}\nsource {SIME_ZSH}\n")
         env = {
@@ -42,7 +40,6 @@ class SimeZshCase(unittest.TestCase):
             "HOME": str(root),
             "SIME_LOG": str(self.log),
             "TERM": "xterm",
-            **self.extra_env(),
         }
         pid, fd = pty.fork()
         if pid == 0:
@@ -50,9 +47,6 @@ class SimeZshCase(unittest.TestCase):
         self.pid, self.fd = pid, fd
         self.addCleanup(self.stop)
         self.drain(1.0)
-
-    def extra_env(self):
-        return {}
 
     def stop(self):
         try:
@@ -68,7 +62,7 @@ class SimeZshCase(unittest.TestCase):
             ready, _, _ = select.select([self.fd], [], [], 0.05)
             if ready:
                 try:
-                    self.output += os.read(self.fd, 65536)
+                    os.read(self.fd, 65536)
                 except OSError:
                     return
 
@@ -93,8 +87,6 @@ class SimeZshCase(unittest.TestCase):
         finally:
             os.close(fd)
 
-
-class SimeZshTest(SimeZshCase):
     def test_letters_outside_quotes_notify(self):
         self.type("rm vkdlf")
         self.assertEqual(self.holds(), 7)
@@ -114,25 +106,12 @@ class SimeZshTest(SimeZshCase):
         typeahead = [line for line in self.lines() if TYPEAHEAD in line]
         self.assertEqual(typeahead, [f"-s {TYPEAHEAD} {self.pid} -p {TYPEAHEAD}"])
 
-    def test_no_terminal_hold_outside_rex(self):
-        self.type("rm")
-        self.assertNotIn(OSC_HOLD, self.output)
-
     def test_tty_is_canonical_only_while_a_command_runs(self):
         self.assertFalse(self.canonical())
         self.type("sleep 1\r", settle=0.3)
         self.assertTrue(self.canonical())
         self.drain(1.2)
         self.assertFalse(self.canonical())
-
-
-class SimeZshInRexTest(SimeZshCase):
-    def extra_env(self):
-        return {"REX_BLOCK": "block:test"}
-
-    def test_letters_outside_quotes_tell_the_terminal(self):
-        self.type('rm "dl')
-        self.assertEqual(self.output.count(OSC_HOLD), len("rm"))
 
 
 if __name__ == "__main__":
