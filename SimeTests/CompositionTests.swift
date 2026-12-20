@@ -150,7 +150,7 @@ final class AutomataTests: XCTestCase {
     }
 
     func testSemoiCompositeSingleChosung() {
-        let keyboard = KeyboardSemoi()
+        let keyboard = KeyboardSemoi(clock: FakeClock())
         let automata = Automata(keyboard)
 
         let comp = automata.composite(current: ["k"])
@@ -160,7 +160,7 @@ final class AutomataTests: XCTestCase {
     }
 
     func testSemoiCompositeDoubleChosung() {
-        let keyboard = KeyboardSemoi()
+        let keyboard = KeyboardSemoi(clock: FakeClock())
         let automata = Automata(keyboard)
 
         let comp = automata.composite(current: ["k", "j"])
@@ -170,7 +170,7 @@ final class AutomataTests: XCTestCase {
     }
 
     func testSemoiCompositeChosungJungsung() {
-        let keyboard = KeyboardSemoi()
+        let keyboard = KeyboardSemoi(clock: FakeClock())
         let automata = Automata(keyboard)
 
         let comp = automata.composite(current: ["k", "f"])
@@ -180,7 +180,7 @@ final class AutomataTests: XCTestCase {
     }
 
     func testSemoiCompositeChosungJungsungJongsung() {
-        let keyboard = KeyboardSemoi()
+        let keyboard = KeyboardSemoi(clock: FakeClock())
         let automata = Automata(keyboard)
 
         let comp = automata.composite(current: ["k", "f", "s"])
@@ -190,7 +190,7 @@ final class AutomataTests: XCTestCase {
     }
 
     func testSemoiCompositeComplexJungsung() {
-        let keyboard = KeyboardSemoi()
+        let keyboard = KeyboardSemoi(clock: FakeClock())
         let automata = Automata(keyboard)
 
         let comp = automata.composite(current: ["k", "v", "f"])
@@ -200,7 +200,7 @@ final class AutomataTests: XCTestCase {
     }
 
     func testSemoiCompositeComplexJongsung() {
-        let keyboard = KeyboardSemoi()
+        let keyboard = KeyboardSemoi(clock: FakeClock())
         let automata = Automata(keyboard)
 
         let comp = automata.composite(current: ["i", "f", "e", "x"])

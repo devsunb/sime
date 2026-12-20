@@ -3,10 +3,12 @@ import XCTest
 final class KeyboardSemoiTests: XCTestCase {
 
     var keyboard: KeyboardSemoi!
+    var clock: FakeClock!
 
     override func setUp() {
         super.setUp()
-        keyboard = KeyboardSemoi()
+        clock = FakeClock()
+        keyboard = KeyboardSemoi(clock: clock)
     }
 
     override func tearDown() {
@@ -264,8 +266,12 @@ final class KeyboardSemoiTests: XCTestCase {
 
     func testInputDeltaOverAfterUpdate() {
         keyboard.timingManager.updateInputDelta()
+        clock.advance(ms: 100)
         keyboard.timingManager.updateInputDelta()
         XCTAssertFalse(keyboard.timingManager.isInputDeltaOver())
+        clock.advance(ms: 200)
+        keyboard.timingManager.updateInputDelta()
+        XCTAssertTrue(keyboard.timingManager.isInputDeltaOver())
     }
 
     func testClearInputDelta() {
@@ -318,8 +324,12 @@ final class KeyboardSemoiTests: XCTestCase {
         comp.chosung = "k"
         let current = ["j"]
 
-        let result = keyboard.chosungProc(comp: &comp, nobreak: false, current: current, i: 0)
-        XCTAssertTrue(result)
+        clock.advance(ms: 100)
+        XCTAssertTrue(keyboard.chosungProc(comp: &comp, nobreak: false, current: current, i: 0))
+        XCTAssertFalse(comp.done)
+        clock.advance(ms: 200)
+        XCTAssertFalse(keyboard.chosungProc(comp: &comp, nobreak: false, current: current, i: 0))
+        XCTAssertTrue(comp.done)
     }
 
     func testJungsungProcBasic() {
