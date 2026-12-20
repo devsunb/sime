@@ -495,7 +495,7 @@ open class SimeInputController: IMKInputController {
             }
         }
         let action = handleSessionKey(key, sender)
-        if case .rewrite = action { Log.shared.info(key == .flip ? "[Stats] flip" : "[Stats] auto") }
+        if let stat = autoSwitch.stat(after: action) { Log.shared.info("[Stats] \(stat)") }
         if key == .flip, action == .consume {
             Log.shared.info("[Stats] flip-none")
             let client = (sender as? IMKTextInput)?.bundleIdentifier() ?? "nil"
@@ -552,7 +552,7 @@ open class SimeInputController: IMKInputController {
 
     private func judgeBoundary(_ wait: BoundaryWaiter.Wait, caughtUp: Bool) {
         let action = handleSessionKey(wait.key, wait.sender, documentCaughtUp: caughtUp)
-        if case .rewrite = action { Log.shared.info(wait.key == .flip ? "[Stats] flip" : "[Stats] auto") }
+        if let stat = autoSwitch.stat(after: action) { Log.shared.info("[Stats] \(stat)") }
         noteClear("waited boundary key=\(wait.original.keyCode)")
         switch action {
         case let .rewrite(delete, insert, then):
