@@ -26,15 +26,52 @@ enum ShellTTY {
     }
 }
 
+enum ShellOrigin {
+    static func apps(pid: pid_t) -> [String] {
+        var apps: [String] = []
+        var current = pid
+        for _ in 0..<64 {
+            guard current > 1 else { break }
+            if let path = executablePath(current) { apps += bundles(containing: path) }
+            guard let next = parent(of: current), next != current else { break }
+            current = next
+        }
+        return apps
+    }
+
+    static func parent(of pid: pid_t) -> pid_t? {
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
+        return pid_t(info.pbi_ppid)
+    }
+
+    static func bundles(containing path: String) -> [String] {
+        var url = URL(fileURLWithPath: path)
+        var ids: [String] = []
+        while url.pathComponents.count > 1 {
+            if url.pathExtension == "app", let id = Bundle(url: url)?.bundleIdentifier { ids.append(id) }
+            url.deleteLastPathComponent()
+        }
+        return ids
+    }
+
+    private static func executablePath(_ pid: pid_t) -> String? {
+        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
+        guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { return nil }
+        return String(cString: buffer)
+    }
+}
+
 struct Typeahead {
     static let window: TimeInterval = 2
     static let enterLead: TimeInterval = 1
 
     private var armed: (tty: String, client: String, time: TimeInterval)?
-    private var lastEnter: TimeInterval?
+    private var lastEnter: (time: TimeInterval, client: String?)?
     private var line: [(character: Character, time: TimeInterval)] = []
 
-    mutating func note(_ key: SessionKey, at time: TimeInterval) {
+    mutating func note(_ key: SessionKey, client: String?, at time: TimeInterval) {
         switch key {
         case let .character(ch, _, _):
             line.append((ch, time))
@@ -44,7 +81,7 @@ struct Typeahead {
             if !line.isEmpty { line.removeLast() }
         case .enter:
             line.removeAll()
-            lastEnter = time
+            lastEnter = (time, client)
         case .tab, .move, .reset:
             line.removeAll()
         case .flip:
@@ -53,8 +90,9 @@ struct Typeahead {
     }
 
     @discardableResult
-    mutating func arm(tty: String, client: String, at time: TimeInterval) -> Bool {
-        guard let lastEnter, time >= lastEnter, time - lastEnter <= Self.enterLead else { return false }
+    mutating func arm(tty: String, apps: [String], at time: TimeInterval) -> Bool {
+        guard let lastEnter, let client = lastEnter.client, time >= lastEnter.time, time - lastEnter.time <= Self.enterLead,
+              apps.contains(where: { $0 == client || $0.hasPrefix(client + ".") }) else { return false }
         armed = (tty, client, time)
         return true
     }

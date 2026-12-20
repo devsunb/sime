@@ -73,14 +73,14 @@ open class SimeInputController: IMKInputController {
         if holdStatus != 0 { Log.shared.error("[AutoSwitch] hold notification register failed: \(holdStatus)") }
         let typeaheadStatus = notify_register_dispatch(typeaheadNotification, &typeaheadToken, .main) { token in
             var pid: UInt64 = 0
-            guard notify_get_state(token, &pid) == 0, let shell = pid_t(exactly: pid),
-                  let client = SimeInputController.activeController?.client()?.bundleIdentifier() else { return }
+            guard notify_get_state(token, &pid) == 0, let shell = pid_t(exactly: pid) else { return }
             guard let tty = ShellTTY.path(pid: shell) else {
                 Log.shared.error("[AutoSwitch] typeahead shell has no tty: pid=\(shell)")
                 return
             }
-            let armed = typeahead.arm(tty: tty, client: client, at: ProcessInfo.processInfo.systemUptime)
-            Log.shared.debug("[AutoSwitch] typeahead tty=\(tty) client=\(client) armed=\(armed)")
+            let apps = ShellOrigin.apps(pid: shell)
+            let armed = typeahead.arm(tty: tty, apps: apps, at: ProcessInfo.processInfo.systemUptime)
+            Log.shared.debug("[AutoSwitch] typeahead tty=\(tty) apps=\(apps) armed=\(armed)")
         }
         if typeaheadStatus != 0 { Log.shared.error("[AutoSwitch] typeahead notification register failed: \(typeaheadStatus)") }
     }
@@ -494,7 +494,7 @@ open class SimeInputController: IMKInputController {
                 return true
             }
         }
-        let action = handleSessionKey(key)
+        let action = handleSessionKey(key, sender)
         if case .rewrite = action { Log.shared.info(key == .flip ? "[Stats] flip" : "[Stats] auto") }
         if key == .flip, action == .consume {
             Log.shared.info("[Stats] flip-none")
@@ -544,14 +544,14 @@ open class SimeInputController: IMKInputController {
         return waiter
     }
 
-    private func handleSessionKey(_ key: SessionKey) -> SessionAction {
+    private func handleSessionKey(_ key: SessionKey, _ sender: Any?) -> SessionAction {
         let action = autoSwitch.handle(key)
-        Self.typeahead.note(key, at: ProcessInfo.processInfo.systemUptime)
+        Self.typeahead.note(key, client: (sender as? IMKTextInput)?.bundleIdentifier(), at: ProcessInfo.processInfo.systemUptime)
         return action
     }
 
     private func judgeBoundary(_ wait: BoundaryWaiter.Wait) {
-        let action = handleSessionKey(wait.key)
+        let action = handleSessionKey(wait.key, wait.sender)
         if case .rewrite = action { Log.shared.info(wait.key == .flip ? "[Stats] flip" : "[Stats] auto") }
         noteClear("waited boundary key=\(wait.original.keyCode)")
         switch action {

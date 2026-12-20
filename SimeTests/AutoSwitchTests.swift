@@ -1054,6 +1054,7 @@ private final class FakeClient: NSObject, IMKTextInput {
 
 final class TypeaheadTests: XCTestCase {
     private let term = "com.example.term"
+    private let chat = "com.example.chat"
     private var typeahead = Typeahead()
 
     override func setUp() {
@@ -1063,13 +1064,21 @@ final class TypeaheadTests: XCTestCase {
 
     private func type(_ text: String, at time: TimeInterval) {
         for ch in text {
-            typeahead.note(ch == " " ? .space(shift: false, time: time) : .character(ch, shift: false, time: time), at: time)
+            typeahead.note(ch == " " ? .space(shift: false, time: time) : .character(ch, shift: false, time: time), client: term, at: time)
         }
     }
 
+    private func enter(in client: String? = nil, at time: TimeInterval) {
+        typeahead.note(.enter([]), client: client ?? term, at: time)
+    }
+
+    private func arm(from apps: [String]? = nil, at time: TimeInterval) -> Bool {
+        typeahead.arm(tty: "/dev/ttys003", apps: apps ?? [term], at: time)
+    }
+
     private func enterAndArm(at time: TimeInterval) {
-        typeahead.note(.enter([]), at: time)
-        XCTAssertTrue(typeahead.arm(tty: "/dev/ttys003", client: term, at: time + 0.05))
+        enter(at: time)
+        XCTAssertTrue(arm(at: time + 0.05))
     }
 
     func testWordTypedRightAfterCommandHoldsInSameClient() {
@@ -1077,20 +1086,41 @@ final class TypeaheadTests: XCTestCase {
         enterAndArm(at: 100)
         type("gu", at: 100.3)
         XCTAssertEqual(typeahead.tty(client: term), "/dev/ttys003")
-        XCTAssertNil(typeahead.tty(client: "com.example.chat"))
+        XCTAssertNil(typeahead.tty(client: chat))
+    }
+
+    func testNotificationFromAnotherAppDoesNotArm() {
+        enter(in: chat, at: 100)
+        XCTAssertFalse(arm(from: [term], at: 100.05))
+        type("gu", at: 100.1)
+        XCTAssertNil(typeahead.tty(client: chat))
+        XCTAssertNil(typeahead.tty(client: term))
+    }
+
+    func testNotificationFromHelperOfEnterAppArms() {
+        enter(at: 100)
+        XCTAssertTrue(arm(from: [term + ".server"], at: 100.05))
+        type("gu", at: 100.1)
+        XCTAssertEqual(typeahead.tty(client: term), "/dev/ttys003")
+        XCTAssertNil(typeahead.tty(client: chat))
+    }
+
+    func testShellOutsideAnyAppDoesNotArm() {
+        enter(at: 100)
+        XCTAssertFalse(arm(from: [], at: 100.05))
     }
 
     func testWordTypedBeforeLateNotificationHolds() {
-        typeahead.note(.enter([]), at: 100)
+        enter(at: 100)
         type("gu", at: 100.01)
-        XCTAssertTrue(typeahead.arm(tty: "/dev/ttys003", client: term, at: 100.05))
+        XCTAssertTrue(arm(at: 100.05))
         XCTAssertEqual(typeahead.tty(client: term), "/dev/ttys003")
     }
 
     func testCommandNotStartedByEnterDoesNotArm() {
-        XCTAssertFalse(typeahead.arm(tty: "/dev/ttys003", client: term, at: 100))
-        typeahead.note(.enter([]), at: 100)
-        XCTAssertFalse(typeahead.arm(tty: "/dev/ttys003", client: term, at: 100 + Typeahead.enterLead + 0.1))
+        XCTAssertFalse(arm(at: 100))
+        enter(at: 100)
+        XCTAssertFalse(arm(at: 100 + Typeahead.enterLead + 0.1))
         type("gu", at: 101.2)
         XCTAssertNil(typeahead.tty(client: term))
     }
@@ -1106,7 +1136,7 @@ final class TypeaheadTests: XCTestCase {
         type("git", at: 100.2)
         type(" status", at: 100.4)
         XCTAssertNotNil(typeahead.tty(client: term))
-        typeahead.note(.enter([]), at: 100.5)
+        enter(at: 100.5)
         type("gu", at: 100.6)
         XCTAssertNotNil(typeahead.tty(client: term))
     }
@@ -1130,7 +1160,7 @@ final class TypeaheadTests: XCTestCase {
     func testBackspacedQuoteDoesNotOpenQuote() {
         enterAndArm(at: 100)
         type("'", at: 100.1)
-        typeahead.note(.backspace, at: 100.15)
+        typeahead.note(.backspace, client: term, at: 100.15)
         type("gu", at: 100.2)
         XCTAssertNotNil(typeahead.tty(client: term))
     }
@@ -1138,7 +1168,7 @@ final class TypeaheadTests: XCTestCase {
     func testEnterAndResetCloseQuote() {
         enterAndArm(at: 100)
         type("echo 'dl", at: 100.1)
-        typeahead.note(.reset, at: 100.2)
+        typeahead.note(.reset, client: term, at: 100.2)
         type("gu", at: 100.3)
         XCTAssertNotNil(typeahead.tty(client: term))
     }
@@ -1196,6 +1226,35 @@ final class ShellTTYTests: XCTestCase {
         XCTAssertEqual(ShellTTY.path(pid: pid), tty)
         XCTAssertEqual(ShellTTY.mode(path: tty), .canonical)
         XCTAssertNil(ShellTTY.path(pid: 0))
+    }
+}
+
+final class ShellOriginTests: XCTestCase {
+    func testBundlesContainingPathFromInnermost() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("sime-origin-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let outer = root.appendingPathComponent("Term.app")
+        let inner = outer.appendingPathComponent("Contents/Helpers/Term Server.app")
+        for (app, id) in [(outer, "com.example.term"), (inner, "com.example.term.server")] {
+            let contents = app.appendingPathComponent("Contents")
+            try FileManager.default.createDirectory(at: contents.appendingPathComponent("MacOS"), withIntermediateDirectories: true)
+            let plist: [String: Any] = ["CFBundleIdentifier": id, "CFBundlePackageType": "APPL"]
+            try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+                .write(to: contents.appendingPathComponent("Info.plist"))
+        }
+        let executable = inner.appendingPathComponent("Contents/MacOS/server").path
+        XCTAssertEqual(ShellOrigin.bundles(containing: executable), ["com.example.term.server", "com.example.term"])
+        XCTAssertEqual(ShellOrigin.bundles(containing: "/bin/zsh"), [])
+    }
+
+    func testParentOfChildIsThisProcess() throws {
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        child.arguments = ["5"]
+        try child.run()
+        defer { child.terminate() }
+        XCTAssertEqual(ShellOrigin.parent(of: child.processIdentifier), getpid())
+        XCTAssertEqual(ShellOrigin.apps(pid: child.processIdentifier), ShellOrigin.apps(pid: getpid()))
     }
 }
 
