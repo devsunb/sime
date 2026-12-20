@@ -392,6 +392,18 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertFalse(session.documentLags)
     }
 
+    func testBoundaryAfterWaitTimeoutTrustsTypedKeys() {
+        type("dkssud")
+        session.documentTail = "❯ dks"
+        XCTAssertTrue(session.documentLags)
+        XCTAssertEqual(session.handle(.space(shift: false, time: 10), documentCaughtUp: false),
+                       .rewrite(delete: 6, insert: "안녕 ", then: nil))
+        type("idkssud")
+        session.documentTail = "x dkssud"
+        XCTAssertEqual(session.handle(.space(shift: false, time: 11), documentCaughtUp: true),
+                       .rewrite(delete: 6, insert: "안녕 ", then: nil))
+    }
+
     func testSlashDoesNotEndWord() {
         type("rhks/dud")
         XCTAssertEqual(space(), .pass)

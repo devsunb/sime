@@ -540,18 +540,18 @@ open class SimeInputController: IMKInputController {
         }
         waiter.rewriting = { [weak self] in self?.rewriter.isBusy ?? false }
         waiter.retry = { [weak self] in self?.autoSwitch.documentTail = nil }
-        waiter.finish = { [weak self] wait, _ in self?.judgeBoundary(wait) }
+        waiter.finish = { [weak self] wait, caughtUp in self?.judgeBoundary(wait, caughtUp: caughtUp) }
         return waiter
     }
 
-    private func handleSessionKey(_ key: SessionKey, _ sender: Any?) -> SessionAction {
-        let action = autoSwitch.handle(key)
+    private func handleSessionKey(_ key: SessionKey, _ sender: Any?, documentCaughtUp: Bool = true) -> SessionAction {
+        let action = autoSwitch.handle(key, documentCaughtUp: documentCaughtUp)
         Self.typeahead.note(key, client: (sender as? IMKTextInput)?.bundleIdentifier(), at: ProcessInfo.processInfo.systemUptime)
         return action
     }
 
-    private func judgeBoundary(_ wait: BoundaryWaiter.Wait) {
-        let action = handleSessionKey(wait.key, wait.sender)
+    private func judgeBoundary(_ wait: BoundaryWaiter.Wait, caughtUp: Bool) {
+        let action = handleSessionKey(wait.key, wait.sender, documentCaughtUp: caughtUp)
         if case .rewrite = action { Log.shared.info(wait.key == .flip ? "[Stats] flip" : "[Stats] auto") }
         noteClear("waited boundary key=\(wait.original.keyCode)")
         switch action {
