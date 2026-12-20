@@ -57,6 +57,9 @@
 		24EF00172F0113160007EF17 /* ActiveControllers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00072F0113160007EF07 /* ActiveControllers.swift */; };
 		24EF00272F0113160007EF27 /* ActiveControllers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00072F0113160007EF07 /* ActiveControllers.swift */; };
 		24EF00252F0113160007EF25 /* BoundaryWait.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00052F0113160007EF05 /* BoundaryWait.swift */; };
+		24EF00182F0113160007EF18 /* Typeahead.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00082F0113160007EF08 /* Typeahead.swift */; };
+		24EF00282F0113160007EF28 /* Typeahead.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24EF00082F0113160007EF08 /* Typeahead.swift */; };
+		24ZSH0002D90000000000001 /* sime.zsh in Resources */ = {isa = PBXBuildFile; fileRef = 24ZSH0012D90000000000001 /* sime.zsh */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -93,6 +96,8 @@
 		24EF00032F0113160007EF03 /* AutoSwitchSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoSwitchSession.swift; sourceTree = "<group>"; };
 		24EF00042F0113160007EF04 /* AutoSwitchIO.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoSwitchIO.swift; sourceTree = "<group>"; };
 		24EF00052F0113160007EF05 /* BoundaryWait.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoundaryWait.swift; sourceTree = "<group>"; };
+		24EF00082F0113160007EF08 /* Typeahead.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Typeahead.swift; sourceTree = "<group>"; };
+		24ZSH0012D90000000000001 /* sime.zsh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = sime.zsh; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -140,6 +145,7 @@
 			children = (
 				24LOC0012D90000000000002 /* InfoPlist.strings */,
 				24ICON012D90000000000001 /* icon.tiff */,
+				24ZSH0012D90000000000001 /* sime.zsh */,
 				CF6561F728D1AE010085AC8D /* Automata */,
 				24EF00002F0113160007EF00 /* AutoSwitch */,
 				CF39BCB028C49D3800CB35AE /* Info.plist */,
@@ -184,6 +190,7 @@
 				24EF00032F0113160007EF03 /* AutoSwitchSession.swift */,
 				24EF00042F0113160007EF04 /* AutoSwitchIO.swift */,
 				24EF00052F0113160007EF05 /* BoundaryWait.swift */,
+				24EF00082F0113160007EF08 /* Typeahead.swift */,
 			);
 			path = AutoSwitch;
 			sourceTree = "<group>";
@@ -283,6 +290,7 @@
 				24LOC0002D90000000000002 /* InfoPlist.strings in Resources */,
 				24ICON002D90000000000001 /* icon.tiff in Resources */,
 				CF39BCA428C42D7300CB35AE /* Assets.xcassets in Resources */,
+				24ZSH0002D90000000000001 /* sime.zsh in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -315,6 +323,7 @@
 				24EF00252F0113160007EF25 /* BoundaryWait.swift in Sources */,
 				24EF00262F0113160007EF26 /* KeyCode.swift in Sources */,
 				24EF00272F0113160007EF27 /* ActiveControllers.swift in Sources */,
+				24EF00282F0113160007EF28 /* Typeahead.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -347,6 +356,7 @@
 				24EF00152F0113160007EF15 /* BoundaryWait.swift in Sources */,
 				24EF00162F0113160007EF16 /* KeyCode.swift in Sources */,
 				24EF00172F0113160007EF17 /* ActiveControllers.swift in Sources */,
+				24EF00182F0113160007EF18 /* Typeahead.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
