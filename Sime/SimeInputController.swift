@@ -15,10 +15,13 @@ open class SimeInputController: IMKInputController {
     private static var activeController: SimeInputController? { activation.current }
     private static var dropToken: Int32 = 0
     private static var holdToken: Int32 = 0
+    private static var typeaheadToken: Int32 = 0
+    private static var typeahead = TypeaheadWindow()
     private static var dropRegistered = false
 
     static let dropNotification = "dev.sunb.inputmethod.sime.drop"
     static let holdNotification = "dev.sunb.inputmethod.sime.hold"
+    static let typeaheadNotification = "dev.sunb.inputmethod.sime.typeahead"
 
     private var hangul = Hangul()
     private var keyDownEvents: [NSEvent] = []
@@ -68,6 +71,14 @@ open class SimeInputController: IMKInputController {
             Log.shared.debug("[AutoSwitch] hold by notification")
         }
         if holdStatus != 0 { Log.shared.error("[AutoSwitch] hold notification register failed: \(holdStatus)") }
+        let typeaheadStatus = notify_register_dispatch(typeaheadNotification, &typeaheadToken, .main) { token in
+            var state: UInt64 = 0
+            guard notify_get_state(token, &state) == 0, let tty = TypeaheadWindow.path(state: state),
+                  let client = SimeInputController.activeController?.client()?.bundleIdentifier() else { return }
+            typeahead.arm(tty: tty, client: client, at: ProcessInfo.processInfo.systemUptime)
+            Log.shared.debug("[AutoSwitch] typeahead armed tty=\(tty) client=\(client)")
+        }
+        if typeaheadStatus != 0 { Log.shared.error("[AutoSwitch] typeahead notification register failed: \(typeaheadStatus)") }
     }
 
     deinit {
@@ -478,6 +489,9 @@ open class SimeInputController: IMKInputController {
                 return true
             }
         }
+        if case let .character(ch, _, time) = key {
+            Self.typeahead.note(ch, at: time, startsWord: autoSwitch.token.isEmpty)
+        }
         let action = autoSwitch.handle(key)
         if case .rewrite = action { Log.shared.info(key == .flip ? "[Stats] flip" : "[Stats] auto") }
         if key == .flip, action == .consume {
@@ -499,7 +513,10 @@ open class SimeInputController: IMKInputController {
             Log.shared.debug("[AutoSwitch] repeat key=\(event.keyCode) token=\(autoSwitch.token.count)")
         }
         let consumed = perform(action, sender)
-        if case .character = key { holdFirstWord(sender) }
+        if case .character = key {
+            holdFirstWord(sender)
+            holdTypeahead(sender)
+        }
         updatePreview(sender)
         return consumed
     }
@@ -518,6 +535,7 @@ open class SimeInputController: IMKInputController {
             guard let self else { return false }
             if UserWordFiles.shared.refresh() { self.autoSwitch.detector.lists = AutoSwitchLists.current() }
             self.holdFirstWord(sender)
+            self.holdTypeahead(sender)
             self.prepareDocument(sender)
             return self.autoSwitch.documentLags
         }
@@ -564,6 +582,7 @@ open class SimeInputController: IMKInputController {
         if UserWordFiles.shared.refresh() { autoSwitch.detector.lists = AutoSwitchLists.current() }
         prepareDocument(sender)
         holdFirstWord(sender)
+        holdTypeahead(sender)
     }
 
     private func prepareDocument(_ sender: Any?) {
@@ -577,6 +596,18 @@ open class SimeInputController: IMKInputController {
         guard selection.location != NSNotFound, selection.length == 0 else { return (nil, nil) }
         let next = client.attributedSubstring(from: NSRange(location: selection.location, length: 1))?.string.first
         return (selection.location, next)
+    }
+
+    private func holdTypeahead(_ sender: Any?) {
+        guard !autoSwitch.token.isEmpty, !autoSwitch.holdsEnglish,
+              let tty = Self.typeahead.tty(client: (sender as? IMKTextInput)?.bundleIdentifier()) else { return }
+        guard let canonical = TypeaheadWindow.isCanonical(tty: tty) else {
+            Log.shared.error("[AutoSwitch] typeahead tty unreadable: \(tty) errno=\(errno)")
+            return
+        }
+        guard canonical else { return }
+        autoSwitch.holdEnglish()
+        Log.shared.debug("[AutoSwitch] hold by typeahead tty=\(tty)")
     }
 
     private func holdFirstWord(_ sender: Any?) {

@@ -1035,3 +1035,90 @@ private final class FakeClient: NSObject, IMKTextInput {
     func string(from range: NSRange, actualRange: NSRangePointer!) -> String! { nil }
     func firstRect(forCharacterRange aRange: NSRange, actualRange: NSRangePointer!) -> NSRect { .zero }
 }
+
+final class TypeaheadWindowTests: XCTestCase {
+    private var window = TypeaheadWindow()
+
+    override func setUp() {
+        super.setUp()
+        window = TypeaheadWindow()
+        window.arm(tty: "/dev/ttys003", client: "com.example.term", at: 100)
+    }
+
+    private func typeWord(_ text: String, at time: TimeInterval) {
+        for (index, ch) in text.enumerated() {
+            window.note(ch, at: time, startsWord: index == 0)
+        }
+    }
+
+    func testWordStartedRightAfterCommandHoldsInSameClient() {
+        typeWord("gu", at: 100.3)
+        XCTAssertEqual(window.tty(client: "com.example.term"), "/dev/ttys003")
+        XCTAssertNil(window.tty(client: "com.example.chat"))
+    }
+
+    func testWordStartedAfterWindowDoesNotHold() {
+        typeWord("gu", at: 100 + TypeaheadWindow.duration + 0.1)
+        XCTAssertNil(window.tty(client: "com.example.term"))
+    }
+
+    func testWordJustBeforeLateNotificationHolds() {
+        typeWord("gu", at: 99.8)
+        XCTAssertEqual(window.tty(client: "com.example.term"), "/dev/ttys003")
+    }
+
+    func testNothingHoldsBeforeArming() {
+        var fresh = TypeaheadWindow()
+        fresh.note("g", at: 1, startsWord: true)
+        XCTAssertNil(fresh.tty(client: "com.example.term"))
+    }
+
+    func testQuotedWordsDoNotHold() {
+        typeWord("gc", at: 100.2)
+        XCTAssertNotNil(window.tty(client: "com.example.term"))
+        typeWord("\"dkssud", at: 100.4)
+        XCTAssertNil(window.tty(client: "com.example.term"))
+        typeWord("gktpdy\"", at: 100.6)
+        XCTAssertNil(window.tty(client: "com.example.term"))
+        typeWord("ls", at: 100.8)
+        XCTAssertNotNil(window.tty(client: "com.example.term"))
+    }
+
+    func testArmingAgainClearsOpenQuote() {
+        typeWord("'dkssud", at: 100.2)
+        window.arm(tty: "/dev/ttys004", client: "com.example.term", at: 200)
+        typeWord("gu", at: 200.1)
+        XCTAssertEqual(window.tty(client: "com.example.term"), "/dev/ttys004")
+    }
+
+    func testTtyPathFromNotificationState() {
+        XCTAssertNil(TypeaheadWindow.path(state: 0))
+        XCTAssertEqual(TypeaheadWindow.path(state: 1), "/dev/ttys000")
+        XCTAssertEqual(TypeaheadWindow.path(state: 4), "/dev/ttys003")
+        XCTAssertEqual(TypeaheadWindow.path(state: 1235), "/dev/ttys1234")
+    }
+
+    func testCanonicalModeReadFromAnotherDescriptor() throws {
+        let master = posix_openpt(O_RDWR | O_NOCTTY)
+        XCTAssertGreaterThanOrEqual(master, 0)
+        defer { close(master) }
+        XCTAssertEqual(grantpt(master), 0)
+        XCTAssertEqual(unlockpt(master), 0)
+        let path = String(cString: try XCTUnwrap(ptsname(master)))
+        let slave = open(path, O_RDWR | O_NOCTTY)
+        XCTAssertGreaterThanOrEqual(slave, 0)
+        defer { close(slave) }
+
+        var attributes = termios()
+        XCTAssertEqual(tcgetattr(slave, &attributes), 0)
+        attributes.c_lflag |= tcflag_t(ICANON)
+        XCTAssertEqual(tcsetattr(slave, TCSANOW, &attributes), 0)
+        XCTAssertEqual(TypeaheadWindow.isCanonical(tty: path), true)
+
+        attributes.c_lflag &= ~tcflag_t(ICANON)
+        XCTAssertEqual(tcsetattr(slave, TCSANOW, &attributes), 0)
+        XCTAssertEqual(TypeaheadWindow.isCanonical(tty: path), false)
+
+        XCTAssertNil(TypeaheadWindow.isCanonical(tty: "/dev/ttys-missing"))
+    }
+}

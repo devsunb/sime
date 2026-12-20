@@ -120,6 +120,10 @@ H100rkqt      1번 H100값,     2번 ㅗ100값,      3번 H100rkqt
   - 앱 글에 들어가는 명령(zsh 명령줄, =:= 명령줄): 두기 알림(=dev.sunb.inputmethod.sime.hold=). 경계 키에서 영문으로 두고, 바꾸기 키로는 바꿀 수 있다.
   - nvim은 모드를 바꿀 때, normal mode와 =:= 명령줄의 키마다 보낸다.
   - zsh는 따옴표 밖에서 친 글자마다, Emacs evil은 =:= 명령줄의 글자마다 보낸다.
+  - 앞 명령이 도는 동안 미리 친 명령은 zsh가 받지 않아 두기 알림이 없다. 그래서 zsh는 명령을 시작할 때 미리 치기 알림(=dev.sunb.inputmethod.sime.typeahead=)에 터미널 번호를 실어 보낸다.
+    - 그 뒤 2초 안에 같은 앱에서 치기 시작한 단어는, 그 터미널이 canonical 모드일 때 두기 알림처럼 영문으로 둔다.
+    - canonical 모드는 셸이 띄운 명령이 줄 단위로 키를 받는 상태다. zsh 프롬프트, Claude Code, nvim 같은 TUI는 raw 모드라 걸리지 않는다.
+    - 미리 치는 동안 연 따옴표 안의 단어는 영문으로 두지 않는다.
   - 거는 법은 아래 "명령 키 알림을 거는 법"에 있다.
 - 알림을 보낼 수 없고 첫 단어가 명령인 앱(Raycast)은 =firstWordEnglishApps= 설정에 bundle ID를 넣는다.
   - 커서가 단어 길이 안에 있으면(입력 칸 맨 앞) 두기 알림처럼 영문으로 두고, 바꾸기 키로는 바꾼다.
@@ -137,6 +141,10 @@ H100rkqt      1번 H100값,     2번 ㅗ100값,      3번 H100rkqt
   - less, lazygit, ssh로 들어간 원격 셸 등이 그렇다.
   - 바꾸기 키로 되돌린다.
 - 알림은 앱이 키를 받은 뒤에 오므로, 명령 키 바로 뒤 몇 ms 안에 누른 Space는 막지 못한다.
+- 미리 치기 알림은 다음 경우에 맞지 않는다. 바꾸기 키로 고친다.
+  - 명령을 시작하고 2초가 지난 뒤 미리 친 명령은 한글로 바뀔 수 있다.
+  - 명령을 시작하고 2초 안에 같은 터미널 앱의 다른 Pane으로 옮겨 친 한글은, 앞 Pane의 명령이 도는 동안 영문으로 남는다. Sime는 Pane이 바뀐 것을 모른다.
+  - 띄운 TUI가 raw 모드로 바꾸기 전에 친 한글, =read= 같은 줄 입력에 2초 안에 친 한글도 영문으로 남는다.
 - 바꾸기 키(F19) 자체는 앱에 보낼 수 없다.
 - Firefox의 Google Docs에서는 미리보기가 뜨지 않는다. Firefox가 숨은 입력 칸의 화면 밖 자리를 커서 자리로 알려 준다.
 - 조합하며 쳐야 하는 곳(타자 연습 사이트 등)은 입력 메뉴에서 두벌식으로 바꾼다.
@@ -200,7 +208,16 @@ _sime_command_key() {
 autoload -Uz add-zle-hook-widget
 zle -N _sime_command_key
 add-zle-hook-widget line-pre-redraw _sime_command_key
+
+_sime_typeahead() {
+  [[ $TTY == /dev/ttys<-> ]] || return 0
+  local name=dev.sunb.inputmethod.sime.typeahead
+  notifyutil -s $name $(( 10#${TTY#/dev/ttys} + 1 )) -p $name &!
+}
+autoload -Uz add-zsh-hook
+add-zsh-hook preexec _sime_typeahead
 #+end_src
+미리 치기 알림의 state 값은 터미널 번호에 1을 더한 수다(=/dev/ttys000= -> 1). 0은 알림이 없는 것으로 본다.
 
 Emacs evil: 명령 state의 =pre-command-hook=과 insert 진입, 종료에서 drop을, Ex 줄의 =post-self-insert-hook=에서 hold를 보낸다(=notifyutil -p <이름>=).
 
