@@ -997,6 +997,7 @@ final class KeystrokeRewriterTests: XCTestCase {
         client.cursor = 1
         let before = posted().count
         XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode), client: client), true)
+        advance(KeystrokeRewriter.settleLimit + KeystrokeRewriter.settleStep)
         XCTAssertEqual(Array(posted().dropFirst(before)), [KeystrokeRewriter.backspaceKeyCode, KeystrokeRewriter.sentinelKeyCode])
         XCTAssertEqual(client.inserted, [])
         XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.backspaceKeyCode), client: client), false)
@@ -1013,8 +1014,10 @@ final class KeystrokeRewriterTests: XCTestCase {
         rewriter.start(deleteCount: 2, text: "안녕", then: nil, client: client, verifiesCursor: true)
         client.cursor = 1
         XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode), client: client), true)
+        advance(KeystrokeRewriter.settleLimit + KeystrokeRewriter.settleStep)
         XCTAssertEqual(client.inserted, [])
         XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode), client: client), true)
+        advance(KeystrokeRewriter.settleLimit + KeystrokeRewriter.settleStep)
         XCTAssertEqual(client.inserted, ["안녕"])
     }
 
@@ -1034,6 +1037,7 @@ final class KeystrokeRewriterTests: XCTestCase {
         rewriter.start(deleteCount: 2, text: "안녕", then: nil, client: unchecked)
         before = posted().count
         XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode), client: unchecked), true)
+        advance(KeystrokeRewriter.settleLimit + KeystrokeRewriter.settleStep)
         XCTAssertEqual(posted().count, before)
         XCTAssertEqual(unchecked.inserted, ["안녕"])
     }
@@ -1049,11 +1053,92 @@ final class KeystrokeRewriterTests: XCTestCase {
         XCTAssertNil(rewriter.intercept(keyDown(KeystrokeRewriter.backspaceKeyCode), client: nil))
     }
 
+    private var clock = Date(timeIntervalSince1970: 0)
+    private var timers: [(at: Date, work: () -> Void)] = []
+
     private func rewriter() -> (KeystrokeRewriter, () -> [CGKeyCode]) {
         let rewriter = KeystrokeRewriter()
         var posted: [CGKeyCode] = []
         rewriter.poster = { keyCode, _, _ in posted.append(keyCode) }
+        clock = Date(timeIntervalSince1970: 0)
+        timers = []
+        rewriter.now = { [unowned self] in clock }
+        rewriter.after = { [unowned self] delay, work in timers.append((clock.addingTimeInterval(delay), work)) }
         return (rewriter, { posted })
+    }
+
+    private func advance(_ seconds: TimeInterval) {
+        let end = clock.addingTimeInterval(seconds)
+        while let index = timers.indices.filter({ timers[$0].at <= end }).min(by: { timers[$0].at < timers[$1].at }) {
+            let timer = timers.remove(at: index)
+            clock = timer.at
+            timer.work()
+        }
+        clock = end
+    }
+
+    private func deleteSix(_ rewriter: KeystrokeRewriter, _ client: FakeClient) {
+        client.cursor = 6
+        rewriter.start(deleteCount: 6, text: "안녕 ", then: nil, client: client)
+        for _ in 0..<6 { XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.backspaceKeyCode), client: client), false) }
+    }
+
+    func testRewriteWaitsForTheAppToApplyTheLastBackspace() {
+        let (rewriter, posted) = rewriter()
+        let client = FakeClient(bundle: "com.raycast.macos")
+        deleteSix(rewriter, client)
+        client.cursor = 1
+        let before = posted().count
+        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode), client: client), true)
+        XCTAssertEqual(rewriter.intercept(keyDown(0x00), client: client), true)
+        advance(0.02)
+        XCTAssertEqual(client.inserted, [])
+        client.cursor = 0
+        advance(KeystrokeRewriter.settleStep)
+        XCTAssertEqual(client.inserted, ["안녕 "])
+        XCTAssertEqual(Array(posted().dropFirst(before)), [0x00])
+        XCTAssertFalse(rewriter.isBusy)
+    }
+
+    func testRewriteInsertsAtTheSettleLimitWhenTheCursorNeverArrives() {
+        let (rewriter, posted) = rewriter()
+        let client = FakeClient(bundle: "com.raycast.macos")
+        deleteSix(rewriter, client)
+        client.cursor = 1
+        let before = posted().count
+        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode), client: client), true)
+        advance(KeystrokeRewriter.settleLimit / 2)
+        XCTAssertEqual(client.inserted, [])
+        advance(KeystrokeRewriter.settleLimit + KeystrokeRewriter.settleStep)
+        XCTAssertEqual(client.inserted, ["안녕 "])
+        XCTAssertEqual(posted().count, before)
+    }
+
+    func testSecondSentinelWhileSettlingIsNotReplayed() {
+        let (rewriter, posted) = rewriter()
+        let client = FakeClient(bundle: "com.raycast.macos")
+        deleteSix(rewriter, client)
+        client.cursor = 1
+        let before = posted().count
+        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode), client: client), true)
+        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode), client: client), true)
+        client.cursor = 0
+        advance(KeystrokeRewriter.settleStep)
+        XCTAssertEqual(client.inserted, ["안녕 "])
+        XCTAssertEqual(posted().count, before)
+    }
+
+    func testTimeoutDoesNotAbortARewriteWhoseSentinelArrived() {
+        let (rewriter, _) = rewriter()
+        let client = FakeClient(bundle: "com.raycast.macos")
+        deleteSix(rewriter, client)
+        client.cursor = 1
+        advance(KeystrokeRewriter.timeout(forDeleting: 6) - 0.01)
+        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode), client: client), true)
+        advance(0.02)
+        client.cursor = 0
+        advance(KeystrokeRewriter.settleStep)
+        XCTAssertEqual(client.inserted, ["안녕 "])
     }
 
     // Slack은 지우는 사이에 입력기를 껐다 켤 수 있다
