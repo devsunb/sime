@@ -10,7 +10,7 @@ extension Notification.Name {
 final class OptHandler: NSObject {
     static let shared = OptHandler()
 
-    private static let suiteName = "dev.sunb.inputmethod.sime"
+    static let suiteName = "dev.sunb.inputmethod.sime"
     static let testSuiteName = "dev.sunb.inputmethod.sime.tests"
     static let suiteNameInUse = NSClassFromString("XCTestCase") != nil ? testSuiteName : suiteName
 
@@ -89,8 +89,17 @@ final class OptHandler: NSObject {
         defaults.integer(forKey: Keys.preview) != 0
     }
 
+    static let markerKeyCodes: Set<Int> = [Int(KeystrokeRewriter.syncKeyCode), Int(KeystrokeRewriter.sentinelKeyCode)]
+    private var reportedFlipKey: Int?
+
     var flipKeyCode: Int {
-        defaults.integer(forKey: Keys.flipKey)
+        let code = defaults.integer(forKey: Keys.flipKey)
+        guard Self.markerKeyCodes.contains(code) else { return code }
+        if reportedFlipKey != code {
+            reportedFlipKey = code
+            Log.shared.error("[Config] flipKey=\(code)는 한영 자동의 표시 키라 바꾸기 키를 끈다")
+        }
+        return -1
     }
 
     var shiftSpaceFlipEnabled: Bool {

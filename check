@@ -1,45 +1,16 @@
 #!/usr/bin/env bash
-# --full은 빈 DerivedData에서 빌드해 지난 빌드가 남긴 모듈에 기대는 빌드를 잡는다
 set -Eeuo pipefail
 cd "$(dirname "$0")"
 
-full=0
-[ "${1:-}" = --full ] && full=1
 fail() { echo "check: $*" >&2; exit 1; }
+full=0
+case "${1:-}" in
+  "") ;;
+  --full) full=1 ;;
+  *) fail "사용법: ./check [--full]. --full은 빈 DerivedData에서 빌드해, 지난 빌드가 남긴 모듈에 기대는 빌드를 잡는다" ;;
+esac
 
-# 테스트 대상은 앱 소스를 직접 컴파일해서, Sime 모듈을 import하면 빈 DerivedData에서 빌드가 깨진다
-if grep -rnE '^[[:space:]]*(@testable[[:space:]]+)?import[[:space:]]+Sime\b' SimeTests; then
-  fail "SimeTests가 Sime 모듈을 import한다"
-fi
-
-python3 -I - <<'EOF' || fail "주석은 코드로 알 수 없는 지금의 이유 한 줄만 둔다. 하는 일은 이름과 코드로, 경위는 커밋 메시지로 옮긴다"
-import re, subprocess, sys
-budget = 48
-files = subprocess.run(["git", "ls-files", "Sime", "SimeTests", "scripts", "check", "build.sh"],
-                       capture_output=True, text=True, check=True).stdout.split()
-count, multi = 0, []
-for path in files:
-    if path.endswith("EnglishWordList.swift"):
-        continue
-    if path.endswith(".swift"):
-        comment = re.compile(r"\s*//")
-    elif path.endswith((".sh", ".py", ".zsh")) or path in ("check", "build.sh"):
-        comment = re.compile(r"\s*#(?!!)")
-    else:
-        continue
-    previous = False
-    for number, line in enumerate(open(path, encoding="utf-8"), 1):
-        current = bool(comment.match(line))
-        count += current
-        if current and previous:
-            multi.append(f"{path}:{number}: {line.strip()}")
-        previous = current
-for line in multi:
-    print(f"여러 줄 주석: {line}", file=sys.stderr)
-if count > budget:
-    print(f"주석이 {count}줄로 상한 {budget}줄을 넘는다", file=sys.stderr)
-sys.exit(1 if multi or count > budget else 0)
-EOF
+python3 -I scripts/check_static.py || exit 1
 
 zsh_log="$(mktemp -t sime-check-zsh)"
 zsh_key="$(cat Sime/sime.zsh scripts/test_sime_zsh.py /bin/zsh | shasum | cut -d' ' -f1)"

@@ -32,16 +32,18 @@ str int ptr ref obj arg args param util lib bin etc var usr opt dev api cli url 
 jsx css html json yaml toml md txt pdf png svg sql db ui ux id ids io os ok vim nvim emacs tmux zsh bash fish kanata
 espanso todo wip nit pr prs ci cd""".split()
 
-# 흔한 한국어와 키가 겹쳐 한글로 둔다. 명령으로 칠 때는 zsh, nvim, Emacs가 알려 주어 바꾸지 않는다.
-KOREAN_WORDS = {'rm', 'to', 'so', 'go', 'god', 'dir', 'cmd', 'cls', 'did', 'cp', 'du', 'gh', 'sh', 'dd', 'cc', 'fd'}
+KEPT_KOREAN_COLLISIONS = {'rm', 'to', 'so', 'go', 'god', 'dir', 'cmd', 'cls', 'did', 'cp', 'du', 'gh', 'sh', 'dd', 'cc', 'fd'}
 
-# 홈 아래 폴더(~/.local/bin, mise shims)는 개인 이름이 들어가 기본에서 뺀다.
-COMMAND_DIRS = ['/bin', '/sbin', '/usr/bin', '/usr/sbin', '/opt/homebrew/bin']
+PUBLIC_COMMAND_DIRS = ['/bin', '/sbin', '/usr/bin', '/usr/sbin', '/opt/homebrew/bin']
 
 PARTICLES = """은 는 이 가 을 를 에 의 로 으로 와 과 도 만 에서 에게 한테 까지 부터 보다 처럼 이나 나 랑 이랑 이라 라
 이다 입니다 이에요 예요 이고 고 인데 이야 야 이면 면 으로는 로는 에는 에서는 에도 에서도 으로도 로도 뿐 까지는 부터는
 이라고 라고 이라는 라는 에서의 으로의 로의 이지만 지만 같은 하고 이랑도 만큼 마다 밖에 조차 마저 이든 든 이요 요 이죠 죠
 이니까 니까 인지 인가 이었다 였다""".split()
+
+
+def stays_jamo_with_particle(keys):
+    return not compose(keys + 'dl')[1]
 
 
 def compose(keys):
@@ -205,13 +207,12 @@ def main():
 
     english, collisions = set(), []
     for w in core | broad:
-        if w in KOREAN_WORDS:
+        if w in KEPT_KOREAN_COLLISIONS:
             continue
         text, clean = compose(w)
         if text is None:
             continue
-        # 조사 이를 붙여도 낱자모가 남는 단어는 판정에서 늘 영어라 목록에 넣지 않는다.
-        if not clean and not compose(w + 'dl')[1]:
+        if not clean and stays_jamo_with_particle(w):
             continue
         hits = korean_keys.get(w, 0)
         if hits >= 3:
@@ -222,8 +223,8 @@ def main():
             continue
         english.add(w)
 
-    korean_words = set(KOREAN_WORDS)
-    command_dirs = args.command_dir or COMMAND_DIRS
+    korean_words = set(KEPT_KOREAN_COLLISIONS)
+    command_dirs = args.command_dir or PUBLIC_COMMAND_DIRS
     commands = set()
     for d in command_dirs:
         p = pathlib.Path(d).expanduser()

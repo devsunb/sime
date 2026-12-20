@@ -93,7 +93,6 @@ final class DubeolComposer {
     }
 }
 
-// Sime 두벌식의 순서 보정(ㅣ+ㄴ -> 니)으로 판정하면 ls, is, in 같은 영어가 한글로 읽힌다
 enum StrictDubeol {
     private static let vowelKeys: Set<Character> = [
         "y", "u", "i", "o", "p", "h", "j", "k", "l", "b", "n", "m",
@@ -343,7 +342,6 @@ final class AutoSwitchDetector {
         return String(chars)
     }
 
-    // 자모만 친 표현(ㅋㅋ)은 Vim 명령(zz, dd)과 겹쳐 자동으로 바꾸지 않는다
     func verdict(core typed: String) -> TokenVerdict {
         guard !typed.isEmpty else { return .english }
         let core = Self.undoShiftRollover(typed)
@@ -457,7 +455,6 @@ final class AutoSwitchDetector {
         return .korean(composed.text)
     }
 
-    // 경로와 옵션(~/, ./, -), 셸 변수($), 대입(=)은 영문으로 두려고 넣지 않는다
     static let autoPrefixSymbols: Set<Character> = ["+", "@", "#", "*", "&", "%", "^", "!", "?"]
 
     enum PrefixKind {

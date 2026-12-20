@@ -624,7 +624,10 @@ open class SimeInputController: IMKInputController {
     }
 
     private static func focusedFieldLabels(_ bundle: String?) -> [String] {
-        guard let bundle, let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else { return [] }
+        guard let bundle, let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else {
+            Log.shared.error("[AutoSwitch] 입력 칸 이름을 읽을 앱을 찾지 못함 client=\(bundle ?? "nil")")
+            return []
+        }
         var focused: CFTypeRef?
         let error = AXUIElementCopyAttributeValue(AXUIElementCreateApplication(app.processIdentifier),
                                                   kAXFocusedUIElementAttribute as CFString, &focused)

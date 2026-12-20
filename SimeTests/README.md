@@ -2,7 +2,7 @@
 
 테스트 대상(SimeTests)은 앱 소스를 직접 컴파일한다. 앱 모듈(`Sime`)을 import하지 않는다. import하면 빈 DerivedData에서 빌드가 깨지고, `./check`가 막는다.
 
-테스트 폴더는 Xcode의 폴더 동기화 그룹이라, 새 테스트 파일은 이 폴더에 두기만 하면 된다. 앱 소스 파일을 새로 만들면 테스트 대상의 Sources에도 넣는다.
+테스트 폴더는 Xcode의 폴더 동기화 그룹이라, 새 테스트 파일은 이 폴더에 두기만 하면 된다. 앱 소스 파일을 새로 만들면 테스트 대상의 Sources에도 넣는다. 빠지면 `./check`가 알린다.
 
 설정(`OptHandler`)은 테스트에서 따로 둔 도메인(`dev.sunb.inputmethod.sime.tests`)을 비우고 쓴다. 로그는 임시 폴더의 `Sime-tests.log`에 쓴다.
 
