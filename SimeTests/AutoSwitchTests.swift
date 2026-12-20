@@ -177,6 +177,25 @@ final class AutoSwitchDetectorTests: XCTestCase {
         XCTAssertEqual(detector.next(after: .english, core: "1+2"), .english)
     }
 
+    func testComposerIgnoresDubeolSettings() {
+        let settings = OptHandler.shared
+        settings.dubeolDouble = 200
+        settings.dubeolReorder = 1
+        defer {
+            settings.dubeolDouble = 0
+            settings.dubeolReorder = 0
+            NotificationCenter.default.post(name: .dubeolDoubleDidChange, object: nil, userInfo: ["value": 0])
+            NotificationCenter.default.post(name: .dubeolReorderDidChange, object: nil, userInfo: ["value": 0])
+        }
+        let composer = DubeolComposer()
+        NotificationCenter.default.post(name: .dubeolDoubleDidChange, object: nil, userInfo: ["value": 200])
+        NotificationCenter.default.post(name: .dubeolReorderDidChange, object: nil, userInfo: ["value": 1])
+        XCTAssertEqual(composer.compose("rrk")?.text, "ㄱ가")
+        NotificationCenter.default.post(name: .dubeolReorderDidChange, object: nil, userInfo: ["value": 0])
+        XCTAssertEqual(composer.compose("ls")?.text, "니")
+        XCTAssertEqual(composer.compose("pp")?.text, "ㅖ")
+    }
+
     func testStrictDubeol() {
         for keys in ["dkssud", "rkatkgkqslek", "goTek", "dhksfy", "tkfkadl", "rk", "dlfr", "ekfrdl"] {
             XCTAssertTrue(StrictDubeol.isComplete(keys), keys)

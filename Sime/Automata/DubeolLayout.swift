@@ -52,8 +52,8 @@ enum DubeolLayout {
     ]
 
     static let jungsungLayout: [String: Jungsung] = [
-        "O": Jungsung.Yae, "oo": Jungsung.Yae,
-        "P": Jungsung.Ye, "pp": Jungsung.Ye,
+        "O": Jungsung.Yae,
+        "P": Jungsung.Ye,
 
         "y": Jungsung.Yo, "Y": Jungsung.Yo,
         "u": Jungsung.Yeo, "U": Jungsung.Yeo,
@@ -77,6 +77,11 @@ enum DubeolLayout {
         "hl": Jungsung.Oe, "Hl": Jungsung.Oe, "HL": Jungsung.Oe,
         "nl": Jungsung.Wi, "Nl": Jungsung.Wi, "NL": Jungsung.Wi,
         "ml": Jungsung.Yi, "Ml": Jungsung.Yi, "ML": Jungsung.Yi,
+    ]
+
+    static let vowelDoubleTapLayout: [String: Jungsung] = [
+        "oo": Jungsung.Yae,
+        "pp": Jungsung.Ye,
     ]
 
     static let jongsungLayout: [String: Jongsung] = [

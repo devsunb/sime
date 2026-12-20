@@ -5,6 +5,7 @@ extension Notification.Name {
     static let processOnKeyUpDidChange = Notification.Name("ProcessOnKeyUpDidChangeNotification")
     static let inputDeltaThresholdDidChange = Notification.Name("InputDeltaThresholdDidChangeNotification")
     static let dubeolDoubleDidChange = Notification.Name("DubeolDoubleDidChangeNotification")
+    static let dubeolReorderDidChange = Notification.Name("DubeolReorderDidChangeNotification")
 }
 
 final class OptHandler: NSObject {
@@ -18,6 +19,7 @@ final class OptHandler: NSObject {
         static let keyboard = "keyboard"
         static let processOnKeyUp = "processOnKeyUp"
         static let dubeolDouble = "dubeolDouble"
+        static let dubeolReorder = "dubeolReorder"
         static let inputDeltaThreshold = "inputDeltaThreshold"
         static let preview = "preview"
         static let flipKey = "flipKey"
@@ -32,6 +34,7 @@ final class OptHandler: NSObject {
     @objc dynamic var keyboardTag = 0
     @objc dynamic var processOnKeyUp = 0
     @objc dynamic var dubeolDouble = 0
+    @objc dynamic var dubeolReorder = 0
     @objc dynamic var inputDeltaThreshold = 150
 
     private override init() {
@@ -50,6 +53,7 @@ final class OptHandler: NSObject {
         defaults.removeObserver(self, forKeyPath: Keys.keyboard)
         defaults.removeObserver(self, forKeyPath: Keys.processOnKeyUp)
         defaults.removeObserver(self, forKeyPath: Keys.dubeolDouble)
+        defaults.removeObserver(self, forKeyPath: Keys.dubeolReorder)
         defaults.removeObserver(self, forKeyPath: Keys.inputDeltaThreshold)
     }
 
@@ -58,6 +62,7 @@ final class OptHandler: NSObject {
             Keys.keyboard: 0,
             Keys.processOnKeyUp: 0,
             Keys.dubeolDouble: 0,
+            Keys.dubeolReorder: 0,
             Keys.inputDeltaThreshold: 150,
             Keys.preview: 1,
             Keys.flipKey: 0x50,
@@ -71,6 +76,7 @@ final class OptHandler: NSObject {
         keyboardTag = defaults.integer(forKey: Keys.keyboard)
         processOnKeyUp = defaults.integer(forKey: Keys.processOnKeyUp)
         dubeolDouble = defaults.integer(forKey: Keys.dubeolDouble)
+        dubeolReorder = defaults.integer(forKey: Keys.dubeolReorder)
         inputDeltaThreshold = defaults.integer(forKey: Keys.inputDeltaThreshold)
     }
 
@@ -78,6 +84,7 @@ final class OptHandler: NSObject {
         defaults.addObserver(self, forKeyPath: Keys.keyboard, options: [.new], context: nil)
         defaults.addObserver(self, forKeyPath: Keys.processOnKeyUp, options: [.new], context: nil)
         defaults.addObserver(self, forKeyPath: Keys.dubeolDouble, options: [.new], context: nil)
+        defaults.addObserver(self, forKeyPath: Keys.dubeolReorder, options: [.new], context: nil)
         defaults.addObserver(self, forKeyPath: Keys.inputDeltaThreshold, options: [.new], context: nil)
     }
 
@@ -133,6 +140,8 @@ final class OptHandler: NSObject {
             handleProcessOnKeyUpChange(newValue)
         case Keys.dubeolDouble:
             handleDubeolDoubleChange(newValue)
+        case Keys.dubeolReorder:
+            handleDubeolReorderChange(newValue)
         case Keys.inputDeltaThreshold:
             handleInputDeltaThresholdChange(newValue)
         default:
@@ -168,6 +177,17 @@ final class OptHandler: NSObject {
         Log.shared.info("[Config] dubeolDouble=\(newValue)")
         NotificationCenter.default.post(
             name: .dubeolDoubleDidChange,
+            object: nil,
+            userInfo: ["value": newValue]
+        )
+    }
+
+    private func handleDubeolReorderChange(_ newValue: Int) {
+        guard dubeolReorder != newValue else { return }
+        dubeolReorder = newValue
+        Log.shared.info("[Config] dubeolReorder=\(newValue)")
+        NotificationCenter.default.post(
+            name: .dubeolReorderDidChange,
             object: nil,
             userInfo: ["value": newValue]
         )

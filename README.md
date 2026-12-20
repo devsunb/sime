@@ -236,6 +236,21 @@ defaults write dev.sunb.inputmethod.sime dubeolDouble -int 0
 defaults write dev.sunb.inputmethod.sime dubeolDouble -int 200
 ```
 
+### 두벌식 순서 보정
+
+0이면 표준 두벌식(기본값), 1이면 두 가지를 보정함. 한영 자동의 판정은 이 설정과 `dubeolDouble`을 따르지 않음
+
+- 모음만 친 글자 뒤의 자음을 그 글자의 초성으로 받음 (ㅜ, ㅋ -> 쿠)
+- 같은 모음을 연타하면 합침 (ㅐㅐ -> ㅒ, ㅔㅔ -> ㅖ)
+
+```bash
+# 표준 두벌식 (기본값)
+defaults write dev.sunb.inputmethod.sime dubeolReorder -int 0
+
+# 순서 보정
+defaults write dev.sunb.inputmethod.sime dubeolReorder -int 1
+```
+
 ### 디버그 로그
 
 ```bash

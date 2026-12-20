@@ -247,6 +247,45 @@ final class KeyboardDubeolTests: XCTestCase {
         XCTAssertEqual(keyboard.chosungLayout["tt"], Chosung.SsSiot)
     }
 
+    func testStandardDubeolDoesNotReorderOrMergeVowels() {
+        XCTAssertEqual(typed([("n", 0), ("n", 50), ("z", 50), ("z", 50)]), "ㅜㅜㅋㅋ")
+        XCTAssertEqual(typed([("k", 0), ("r", 50), ("k", 50)]), "ㅏ가")
+        XCTAssertEqual(typed([("p", 0), ("p", 50)]), "ㅔㅔ")
+        XCTAssertEqual(typed([("o", 0), ("o", 50)]), "ㅐㅐ")
+        XCTAssertEqual(typed([("d", 0), ("k", 50), ("s", 50), ("k", 50)]), "아나")
+    }
+
+    func testReorderTakesConsonantAfterVowelAsInitialAndMergesVowels() {
+        keyboard.setReorder(true)
+        XCTAssertEqual(typed([("n", 0), ("n", 50), ("z", 50), ("z", 50)]), "ㅜ쿸")
+        XCTAssertEqual(typed([("k", 0), ("r", 50), ("k", 50)]), "가ㅏ")
+        XCTAssertEqual(typed([("p", 0), ("p", 50)]), "ㅖ")
+        XCTAssertEqual(typed([("o", 0), ("o", 50)]), "ㅒ")
+        keyboard.setReorder(false)
+        XCTAssertEqual(typed([("n", 0), ("z", 50)]), "ㅜㅋ")
+    }
+
+    func testSettingsChangeFollowingKeyboardButNotFixedOne() {
+        let settings = OptHandler.shared
+        settings.dubeolReorder = 1
+        defer {
+            settings.dubeolReorder = 0
+            NotificationCenter.default.post(name: .dubeolReorderDidChange, object: nil, userInfo: ["value": 0])
+        }
+        let following = KeyboardDubeol(clock: clock)
+        let standard = KeyboardDubeol(clock: clock, fixedReorder: false)
+        keyboard = following
+        XCTAssertEqual(typed([("k", 0), ("r", 50), ("k", 50)]), "가ㅏ")
+        keyboard = standard
+        XCTAssertEqual(typed([("k", 0), ("r", 50), ("k", 50)]), "ㅏ가")
+        NotificationCenter.default.post(name: .dubeolReorderDidChange, object: nil, userInfo: ["value": 0])
+        keyboard = following
+        XCTAssertEqual(typed([("k", 0), ("r", 50), ("k", 50)]), "ㅏ가")
+        NotificationCenter.default.post(name: .dubeolReorderDidChange, object: nil, userInfo: ["value": 1])
+        keyboard = standard
+        XCTAssertEqual(typed([("p", 0), ("p", 50)]), "ㅔㅔ")
+    }
+
     func testSetDoubleConsonantDisabled() {
         keyboard.setDoubleConsonant(false)
 

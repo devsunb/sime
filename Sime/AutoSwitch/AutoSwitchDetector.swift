@@ -75,7 +75,7 @@ enum DubeolKeys {
 final class DubeolComposer {
     private let keyboard: KeyboardType
 
-    init(keyboard: KeyboardType = KeyboardDubeol()) {
+    init(keyboard: KeyboardType = KeyboardDubeol(fixedReorder: true)) {
         self.keyboard = keyboard
     }
 
@@ -94,13 +94,11 @@ final class DubeolComposer {
 }
 
 enum StrictDubeol {
-    private static let vowelKeys: Set<Character> = [
-        "y", "u", "i", "o", "p", "h", "j", "k", "l", "b", "n", "m",
-        "Y", "U", "I", "O", "P", "H", "J", "K", "L", "B", "N", "M",
-    ]
-    private static let compoundVowels: Set<String> = ["hk", "ho", "hl", "nj", "np", "nl", "ml"]
-    private static let compoundFinals: Set<String> = ["rt", "sw", "sg", "fr", "fa", "fq", "ft", "fx", "fv", "fg", "qt"]
-    private static let nonFinalKeys: Set<Character> = ["Q", "W", "E"]
+    private static let vowelKeys = Set(DubeolLayout.jungsungLayout.keys.filter { $0.count == 1 }.compactMap(\.first))
+    private static let compoundVowels = Set(DubeolLayout.jungsungLayout.keys.filter { $0.count == 2 }.map { $0.lowercased() })
+    private static let compoundFinals = Set(DubeolLayout.jongsungLayout.keys.filter { $0.count == 2 }.map { $0.lowercased() })
+        .subtracting(DubeolLayout.doubleConsonantJongsungKeys)
+    private static let nonFinalKeys = Set(DubeolLayout.noJongsungKeys.compactMap(\.first))
 
     static func isComplete(_ keys: String) -> Bool {
         var hasCho = false
