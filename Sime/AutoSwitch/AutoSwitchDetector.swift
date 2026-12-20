@@ -239,10 +239,15 @@ final class UserWordFiles {
             if !FileManager.default.fileExists(atPath: url.path) {
                 try Self.learnedHeader.write(to: url, atomically: true, encoding: .utf8)
             }
-            let handle = try FileHandle(forWritingTo: url)
+            let handle = try FileHandle(forUpdating: url)
             defer { try? handle.close() }
-            try handle.seekToEnd()
-            try handle.write(contentsOf: Data((keys + "\n").utf8))
+            let end = try handle.seekToEnd()
+            var line = keys + "\n"
+            if end > 0 {
+                try handle.seek(toOffset: end - 1)
+                if try handle.read(upToCount: 1) != Data("\n".utf8) { line = "\n" + line }
+            }
+            try handle.write(contentsOf: Data(line.utf8))
         } catch {
             Log.shared.error("[Words] \(url.path) 쓰기 실패: \(error.localizedDescription)")
             return false

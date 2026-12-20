@@ -677,6 +677,20 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(lists.userSplitBlock, ["gown"])
     }
 
+    func testLearnStartsNewLineWhenFileLacksTrailingNewline() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("sime-words-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("learned.txt")
+        try "gownaus".write(to: url, atomically: true, encoding: .utf8)
+        let files = UserWordFiles(directory: dir)
+        XCTAssertTrue(files.learn("dlTek"))
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), "gownaus\ndlTek\n")
+        try "".write(to: url, atomically: true, encoding: .utf8)
+        XCTAssertTrue(files.learn("goTek"))
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), "goTek\n")
+    }
+
     func testDigitsWithParticle() {
         type("1dmf")
         XCTAssertEqual(space(), .rewrite(delete: 3, insert: "을 ", then: nil))
