@@ -19,8 +19,8 @@
 |------|------|
 | `HangulCharacterTests.swift` | 자모 값과 호환 자모 매핑 |
 | `CompositionTests.swift` | Composition과 Automata 조합 |
-| `KeyboardDubeolTests.swift` | 두벌식 자판 |
-| `KeyboardSemoiTests.swift` | 세모이 자판, 약어, 입력 간격 |
+| `KeyboardDubeolTests.swift` | 두벌식 자판. 자판 테스트가 함께 쓰는 가짜 시계(`FakeClock`)가 있다 |
+| `KeyboardSemoiTests.swift` | 세모이 자판, 약어, 입력 간격. 가짜 시계로 돈다 |
 | `HangulTests.swift` | Hangul의 process, backspace, flush, 자판 전환 |
 | `AutoSwitchTests.swift` | 한영 자동 판정(Detector), 세션(Session), 고쳐 쓰기(KeystrokeRewriter), 켜진 입력기 차례(ActivationStack), 미리 친 명령(Typeahead, ShellTTY, ShellOrigin) |
 | `BoundaryWaitTests.swift` | 경계 키 기다림(BoundaryWaiter)의 시간 제한과 차례. 가짜 시계와 타이머로 돈다 |

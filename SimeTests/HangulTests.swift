@@ -153,7 +153,7 @@ final class HangulTests: XCTestCase {
     }
 
     func testSemoiProcessDoubleChosung() {
-        hangul.start(1)
+        hangul.start(keyboard: KeyboardSemoi(clock: FakeClock()))
 
         XCTAssertTrue(hangul.process("k"))
         _ = getPreeditString()
