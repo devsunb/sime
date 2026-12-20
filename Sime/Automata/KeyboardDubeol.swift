@@ -1,16 +1,17 @@
 import Foundation
 
 final class KeyboardDubeol: Keyboard {
-    private var doubleConsonant: Bool = false
+    private var doubleConsonant = false
+    private var reorder = false
 
-    override init(clock: TimeProvider = SystemTimeProvider()) {
+    init(clock: TimeProvider = SystemTimeProvider(), fixedReorder: Bool? = nil) {
         super.init(clock: clock)
         name = "두벌식"
-        doubleConsonant = OptHandler.shared.dubeolDouble > 0
-        chosungLayout = doubleConsonant ? DubeolLayout.doubleTapChosungLayout : DubeolLayout.shiftChosungLayout
-        jungsungLayout = DubeolLayout.jungsungLayout
         jongsungLayout = DubeolLayout.jongsungLayout
-        setupDubeolNotifications()
+        let settings = OptHandler.shared
+        setDoubleConsonant(fixedReorder == nil && settings.dubeolDouble > 0)
+        setReorder(fixedReorder ?? (settings.dubeolReorder != 0))
+        if fixedReorder == nil { setupDubeolNotifications() }
     }
 
     private func setupDubeolNotifications() {
@@ -20,6 +21,17 @@ final class KeyboardDubeol: Keyboard {
             name: .dubeolDoubleDidChange,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleDubeolReorderChange(_:)),
+            name: .dubeolReorderDidChange,
+            object: nil
+        )
+    }
+
+    @objc private func handleDubeolReorderChange(_ notification: Notification) {
+        guard let value = notification.userInfo?["value"] as? Int else { return }
+        setReorder(value != 0)
     }
 
     @objc private func handleDubeolDoubleChange(_ notification: Notification) {
@@ -28,6 +40,13 @@ final class KeyboardDubeol: Keyboard {
         if value > 0 {
             timingManager.doubleKeyThreshold = TimeInterval(value)
         }
+    }
+
+    func setReorder(_ enabled: Bool) {
+        reorder = enabled
+        jungsungLayout = enabled
+            ? DubeolLayout.jungsungLayout.merging(DubeolLayout.vowelDoubleTapLayout) { standard, _ in standard }
+            : DubeolLayout.jungsungLayout
     }
 
     func setDoubleConsonant(_ enabled: Bool) {
@@ -40,7 +59,7 @@ final class KeyboardDubeol: Keyboard {
             Log.shared.error("[Automata] chosungProc index out of bounds: i=\(i), count=\(current.count)")
             return false
         }
-        guard comp.chosung.isEmpty || comp.jungsung.isEmpty else { return false }
+        guard comp.jungsung.isEmpty || (reorder && comp.chosung.isEmpty) else { return false }
         guard chosungLayout[comp.chosung + current[i]] != nil else { return false }
         if doubleConsonant, !comp.chosung.isEmpty, !timingManager.isDoubleKeyInputFast(at: i) {
             comp.done = true
@@ -80,7 +99,7 @@ final class KeyboardDubeol: Keyboard {
             Log.shared.error("[Automata] jongsungProc index out of bounds: i=\(i), count=\(current.count)")
             return false
         }
-        guard !comp.jungsung.isEmpty else { return false }
+        guard !comp.jungsung.isEmpty, reorder || !comp.chosung.isEmpty else { return false }
 
         let key = current[i]
 
