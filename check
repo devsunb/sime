@@ -65,4 +65,4 @@ if [ -n "$zsh_test" ]; then
   echo "$zsh_key" >"$zsh_pass"
 fi
 rm -f "$log" "$zsh_log" "$install_log"
-echo "check: 통과 (테스트 $passed개, $SECONDS초)"
+echo "check: 통과 (테스트 ${passed}개, ${SECONDS}초)"

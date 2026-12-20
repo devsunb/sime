@@ -100,14 +100,24 @@ def check_notification_names():
         if path.endswith((".swift", ".png", ".tiff", ".svg")) or "xcassets" in path:
             continue
         text = pathlib.Path(path).read_text(encoding="utf-8", errors="replace")
-        for name in sorted(set(re.findall(r"dev\.sunb\.inputmethod\.sime\.[a-z]+", text)) - known):
+        for name in sorted(set(re.findall(r"dev\.sunb\.inputmethod\.sime\.(?!plist\b)[a-z]+", text)) - known):
             problems.append(f"{path}: {name}는 Swift에 정의된 알림이나 설정 도메인이 아니다. 알려진 이름: {sorted(known)}")
+
+
+def check_shell_variables():
+    for path in tracked_and_new("Sime", "scripts", "check", "build.sh"):
+        if not (path.endswith((".sh", ".zsh")) or path in ("check", "build.sh")):
+            continue
+        for number, line in enumerate(pathlib.Path(path).read_text(encoding="utf-8").splitlines(), 1):
+            if re.search(r"\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7f]", line):
+                problems.append(f"{path}:{number}: 변수 바로 뒤에 한글이 오면 로케일에 따라 셸이 한글을 변수 이름으로 읽는다. ${{이름}}으로 감싼다")
 
 
 comments = check_comments()
 check_test_sources()
 check_no_sime_import()
 check_notification_names()
+check_shell_variables()
 for problem in problems:
     print(f"check: {problem}", file=sys.stderr)
 if "--count" in sys.argv:
