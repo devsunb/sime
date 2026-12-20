@@ -208,6 +208,7 @@ Emacs evil: 명령 state의 =pre-command-hook=과 insert 진입, 종료에서 dr
 
 Emacs의 Rex 터미널(rexel): ghostel 버퍼에서 영문 글자를 칠 때마다 Rex block 메서드(=com.superlogical.terminal.input_mode=)로 그 block이 canonical인지 묻고, 그렇다면 hold를 보낸다.
 Emacs는 포커스된 block을 알아, 미리 치기 알림의 2초 창과 다른 Pane 한계가 없다. 코드는 공개하지 않은 개인 설정에 있다.
+Rex 안의 zsh(=REX_BLOCK= 이 있을 때)는 두기 알림과 함께 터미널에 ghostel의 eval 확장(=ESC ] 52 ; e ; sime-hold BEL=)을 쓴다. rexel이 그것을 받아 Emacs가 도는 기기의 Sime에 hold를 보내므로, 다른 기기의 Rex 서버에 붙은 셸의 프롬프트에서도 명령이 바뀌지 않는다. 그 기기에도 Sime를 설치해 zsh 통합 파일이 있어야 한다.
 
 * 원천과 다시 만드는 법
 - 판정: [[file:../Sime/AutoSwitch/AutoSwitchDetector.swift]]
