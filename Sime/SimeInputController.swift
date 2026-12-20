@@ -441,6 +441,7 @@ open class SimeInputController: IMKInputController {
         autoSwitch.reset()
         let bundle = client?.bundleIdentifier()
         autoSwitch.holdsFirstWord = bundle.map(OptHandler.shared.firstWordEnglishApps.contains) ?? false
+        autoSwitch.firstWordFields = OptHandler.shared.firstWordEnglishFields
         noteClear("activate")
         Log.shared.debug("[AutoSwitch] activate client=\(bundle ?? "nil") firstWord=\(autoSwitch.holdsFirstWord)")
     }
@@ -619,7 +620,26 @@ open class SimeInputController: IMKInputController {
         guard autoSwitch.holdsFirstWord, let client = sender as? IMKTextInput else { return }
         let selection = client.selectedRange()
         guard selection.location != NSNotFound else { return }
-        autoSwitch.holdIfFirstWord(cursor: selection.location)
+        autoSwitch.holdIfFirstWord(cursor: selection.location) { Self.focusedFieldLabels(client.bundleIdentifier()) }
+    }
+
+    private static func focusedFieldLabels(_ bundle: String?) -> [String] {
+        guard let bundle, let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else { return [] }
+        var focused: CFTypeRef?
+        let error = AXUIElementCopyAttributeValue(AXUIElementCreateApplication(app.processIdentifier),
+                                                  kAXFocusedUIElementAttribute as CFString, &focused)
+        guard error == .success, let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else {
+            Log.shared.error("[AutoSwitch] 입력 칸 이름을 읽지 못함 client=\(bundle) error=\(error.rawValue)")
+            return []
+        }
+        let field = focused as! AXUIElement
+        let labels = [kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute].compactMap { name -> String? in
+            var value: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(field, name as CFString, &value) == .success else { return nil }
+            return value as? String
+        }
+        Log.shared.debug("[AutoSwitch] first word field=\(labels)")
+        return labels
     }
 
     private func sessionKey(for event: NSEvent) -> SessionKey {

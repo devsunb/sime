@@ -165,10 +165,15 @@ final class AutoSwitchSession {
     }
 
     var holdsFirstWord = false
+    var firstWordFields: [String] = []
 
     // 방금 친 글자가 아직 앱 글에 없을 수 있어 단어 길이 이하를 맨 앞으로 본다
-    func holdIfFirstWord(cursor location: Int) {
-        guard holdsFirstWord, !token.isEmpty, location <= token.utf16.count else { return }
+    func holdIfFirstWord(cursor location: Int, fieldLabels: () -> [String] = { [] }) {
+        guard holdsFirstWord, !holdsEnglish, !token.isEmpty, location <= token.utf16.count else { return }
+        if !firstWordFields.isEmpty {
+            let labels = fieldLabels()
+            guard labels.contains(where: { label in firstWordFields.contains { label.hasPrefix($0) } }) else { return }
+        }
         holdsEnglish = true
     }
 
