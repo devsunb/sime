@@ -27,6 +27,14 @@
 | `../scripts/test_sime_zsh.py` | zsh 통합 파일(`Sime/sime.zsh`)을 pty의 zsh에서 돌린다. `./check`가 그 파일이나 zsh가 바뀌었을 때만 돌린다 |
 | `AutoSwitchTraceExport.swift` | 장면 페이지의 데이터를 뽑는다. 환경 변수(`SIME_TRACE_OUT`)가 있을 때만 돈다 |
 
+## 실제 앱에서 확인
+
+합성 키(CGEvent)로 Raycast에서 확인할 때 알아 둘 동작이다.
+
+- 입력 칸은 Esc로 비운다. 한 번 더 누르면 루트 검색으로 돌아가고, 루트에서 누르면 창이 닫힌다.
+- Cmd+A는 전체 선택하지 않고 a를 넣는다. Cmd 키 누름을 함께 보내도 같다.
+- 딥링크(`raycast://extensions/...`)로 명령을 열면 Raycast가 확인 창을 띄우고, 거기서 항상 열기를 고르면 다시 묻지 않는다. 명령은 루트 검색에서 이름을 쳐서 연다.
+
 ## 테스트하지 않는 곳
 
 - `SimeInputController.swift`: InputMethodKit과 이벤트 탭에 묶여 있다.
