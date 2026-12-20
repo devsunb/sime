@@ -14,6 +14,8 @@ final class KeystrokeRewriter {
     static let passMarker: Int64 = 0x5349_4D50
     static func timeout(forDeleting count: Int) -> TimeInterval { 1.0 + 0.01 * Double(count) }
     static let maxQueued = 64
+    static let settleLimit: TimeInterval = 0.1
+    static let settleStep: TimeInterval = 0.005
 
     struct QueuedKey {
         let keyCode: CGKeyCode
@@ -30,14 +32,21 @@ final class KeystrokeRewriter {
         var detached = false
         var queued: [QueuedKey]
         let generation: Int
-        var expectedCursor: Int?
+        let expectedCursor: Int?
+        let verifiesCursor: Bool
         var resent = false
+        var sentinelAt: Date?
     }
 
     private var pending: Pending?
     private var generation = 0
 
     var isBusy: Bool { pending != nil }
+
+    var now: () -> Date = Date.init
+    var after: (TimeInterval, @escaping () -> Void) -> Void = { delay, work in
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
 
     func start(deleteCount: Int, text: String, then: BoundaryKey?, client: IMKTextInput, queued: [QueuedKey] = [],
                verifiesCursor: Bool = false) {
@@ -53,13 +62,14 @@ final class KeystrokeRewriter {
         }
         generation += 1
         let current = generation
-        let cursor = verifiesCursor ? client.selectedRange().location : NSNotFound
+        let cursor = client.selectedRange().location
         pending = Pending(deleteCount: deleteCount, remainingBackspaces: deleteCount, text: text, then: then, client: client,
                           bundle: client.bundleIdentifier(), queued: queued, generation: current,
-                          expectedCursor: cursor == NSNotFound || cursor < deleteCount ? nil : cursor - deleteCount)
+                          expectedCursor: cursor == NSNotFound || cursor < deleteCount ? nil : cursor - deleteCount,
+                          verifiesCursor: verifiesCursor)
         for _ in 0..<deleteCount { post(Self.backspaceKeyCode) }
         post(Self.sentinelKeyCode)
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.timeout(forDeleting: deleteCount)) { [weak self] in
+        after(Self.timeout(forDeleting: deleteCount)) { [weak self] in
             self?.expire(current)
         }
     }
@@ -84,23 +94,17 @@ final class KeystrokeRewriter {
             return false
         }
         if keyCode == Self.sentinelKeyCode {
-            if let missing = missingBackspaces(current) {
-                Log.shared.info("[Stats] resend-delete count=\(missing) client=\(current.bundle ?? "nil")")
-                current.remainingBackspaces = missing
-                current.resent = true
-                pending = current
-                for _ in 0..<missing { post(Self.backspaceKeyCode) }
-                post(Self.sentinelKeyCode)
-                return true
-            }
-            pending = nil
+            guard current.sentinelAt == nil else { return true }
             if current.remainingBackspaces > 0 {
                 Log.shared.error("[AutoSwitch] 지우기 \(current.remainingBackspaces)개가 돌아오지 않은 채 표시 키가 옴")
             }
             guard current.detached else {
-                finish(text: current.text, then: current.then, client: current.client, queued: current.queued)
+                current.sentinelAt = now()
+                pending = current
+                settle(current.generation)
                 return true
             }
+            pending = nil
             let bundle = client?.bundleIdentifier()
             guard let client, let expected = current.bundle, bundle == expected else {
                 Log.shared.error("[AutoSwitch] 바꾸는 중에 입력기가 꺼진 뒤 다른 앱(\(bundle ?? "nil"))에서 표시 키가 와 글을 넣지 않음")
@@ -128,8 +132,32 @@ final class KeystrokeRewriter {
         Log.shared.debug("[AutoSwitch] 바꾸는 중에 입력기가 꺼짐, 표시 키를 기다림")
     }
 
+    private func settle(_ generation: Int) {
+        guard var current = pending, current.generation == generation, let arrived = current.sentinelAt else { return }
+        let cursor = current.client.selectedRange().location
+        if let expected = current.expectedCursor, cursor != NSNotFound, cursor > expected {
+            if now().timeIntervalSince(arrived) < Self.settleLimit {
+                after(Self.settleStep) { [weak self] in self?.settle(generation) }
+                return
+            }
+            Log.shared.info("[Stats] settle-timeout lag=\(cursor - expected) client=\(current.bundle ?? "nil")")
+        }
+        if let missing = missingBackspaces(current) {
+            Log.shared.info("[Stats] resend-delete count=\(missing) client=\(current.bundle ?? "nil")")
+            current.remainingBackspaces = missing
+            current.resent = true
+            current.sentinelAt = nil
+            pending = current
+            for _ in 0..<missing { post(Self.backspaceKeyCode) }
+            post(Self.sentinelKeyCode)
+            return
+        }
+        pending = nil
+        finish(text: current.text, then: current.then, client: current.client, queued: current.queued)
+    }
+
     private func missingBackspaces(_ current: Pending) -> Int? {
-        guard let expected = current.expectedCursor, !current.resent, !current.detached else { return nil }
+        guard current.verifiesCursor, let expected = current.expectedCursor, !current.resent, !current.detached else { return nil }
         let cursor = current.client.selectedRange().location
         guard cursor != NSNotFound, cursor > expected, cursor - expected <= current.deleteCount else { return nil }
         return cursor - expected
@@ -152,7 +180,7 @@ final class KeystrokeRewriter {
     }
 
     private func expire(_ expected: Int) {
-        guard let current = pending, current.generation == expected else { return }
+        guard let current = pending, current.generation == expected, current.sentinelAt == nil else { return }
         Log.shared.error("[AutoSwitch] 바꾸기 시간 초과, 남은 지우기 \(current.remainingBackspaces)개, 글을 넣지 않음")
         abort()
     }
