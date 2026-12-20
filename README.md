@@ -145,7 +145,7 @@ defaults write dev.sunb.inputmethod.sime keyboard -int 2
   - 고칠 단어가 없으면(Enter, 방향키, 클릭 뒤) 커서 바로 앞 단어: 한글은 친 키열로 돌려 오타를 고친 뒤 Space로 다시 한글로 바꿈 (`안녕하세오` -> dkssudgktpdh)
 - 커서를 옮기거나 클릭해 단어가 끊긴 뒤 이어 치면, 바꾸기 키로 영문으로 돌린 단어의 끝이거나 이어 친 글자만으로는 깨질 때 앞 영문과 합쳐 판정함
 - zsh, nvim, Emacs evil 같은 프로그램이 명령 키라고 알려 주면 그 단어는 자동으로 바꾸지 않음
-  - zsh가 명령을 시작할 때 알려 주면, 그 명령이 도는 동안 2초 안에 미리 친 명령도 자동으로 바꾸지 않음
+  - zsh는 앱에 든 통합 파일(`Sime.app/Contents/Resources/sime.zsh`)을 읽으면 알림을 보냄. 명령이 도는 동안 2초 안에 미리 친 명령도 자동으로 바꾸지 않음
 - Raycast처럼 첫 단어를 명령으로 받는 앱은 설정(`firstWordEnglishApps`)에 넣으면 입력 칸 맨 앞 단어를 영문으로 둠
 
 판정 규칙, 알림을 거는 법, 알려진 한계는 [docs/auto-switch.org](docs/auto-switch.org)에 정리함. `docs/auto-switch.html`을 브라우저로 열면 장면마다 키를 하나씩 눌러 볼 수 있음.

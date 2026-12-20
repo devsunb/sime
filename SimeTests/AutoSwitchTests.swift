@@ -1036,69 +1036,100 @@ private final class FakeClient: NSObject, IMKTextInput {
     func firstRect(forCharacterRange aRange: NSRange, actualRange: NSRangePointer!) -> NSRect { .zero }
 }
 
-final class TypeaheadWindowTests: XCTestCase {
-    private var window = TypeaheadWindow()
+final class TypeaheadTests: XCTestCase {
+    private let term = "com.example.term"
+    private var typeahead = Typeahead()
 
     override func setUp() {
         super.setUp()
-        window = TypeaheadWindow()
-        window.arm(tty: "/dev/ttys003", client: "com.example.term", at: 100)
+        typeahead = Typeahead()
     }
 
-    private func typeWord(_ text: String, at time: TimeInterval) {
-        for (index, ch) in text.enumerated() {
-            window.note(ch, at: time, startsWord: index == 0)
+    private func type(_ text: String, at time: TimeInterval) {
+        for ch in text {
+            typeahead.note(ch == " " ? .space(shift: false, time: time) : .character(ch, shift: false, time: time), at: time)
         }
     }
 
-    func testWordStartedRightAfterCommandHoldsInSameClient() {
-        typeWord("gu", at: 100.3)
-        XCTAssertEqual(window.tty(client: "com.example.term"), "/dev/ttys003")
-        XCTAssertNil(window.tty(client: "com.example.chat"))
+    private func enterAndArm(at time: TimeInterval) {
+        typeahead.note(.enter([]), at: time)
+        XCTAssertTrue(typeahead.arm(tty: "/dev/ttys003", client: term, at: time + 0.05))
+    }
+
+    func testWordTypedRightAfterCommandHoldsInSameClient() {
+        type("gm", at: 99.5)
+        enterAndArm(at: 100)
+        type("gu", at: 100.3)
+        XCTAssertEqual(typeahead.tty(client: term), "/dev/ttys003")
+        XCTAssertNil(typeahead.tty(client: "com.example.chat"))
+    }
+
+    func testWordTypedBeforeLateNotificationHolds() {
+        typeahead.note(.enter([]), at: 100)
+        type("gu", at: 100.01)
+        XCTAssertTrue(typeahead.arm(tty: "/dev/ttys003", client: term, at: 100.05))
+        XCTAssertEqual(typeahead.tty(client: term), "/dev/ttys003")
+    }
+
+    func testCommandNotStartedByEnterDoesNotArm() {
+        XCTAssertFalse(typeahead.arm(tty: "/dev/ttys003", client: term, at: 100))
+        typeahead.note(.enter([]), at: 100)
+        XCTAssertFalse(typeahead.arm(tty: "/dev/ttys003", client: term, at: 100 + Typeahead.enterLead + 0.1))
+        type("gu", at: 101.2)
+        XCTAssertNil(typeahead.tty(client: term))
     }
 
     func testWordStartedAfterWindowDoesNotHold() {
-        typeWord("gu", at: 100 + TypeaheadWindow.duration + 0.1)
-        XCTAssertNil(window.tty(client: "com.example.term"))
+        enterAndArm(at: 100)
+        type("gu", at: 100.05 + Typeahead.window + 0.1)
+        XCTAssertNil(typeahead.tty(client: term))
     }
 
-    func testWordJustBeforeLateNotificationHolds() {
-        typeWord("gu", at: 99.8)
-        XCTAssertEqual(window.tty(client: "com.example.term"), "/dev/ttys003")
-    }
-
-    func testNothingHoldsBeforeArming() {
-        var fresh = TypeaheadWindow()
-        fresh.note("g", at: 1, startsWord: true)
-        XCTAssertNil(fresh.tty(client: "com.example.term"))
+    func testLaterWordsOfTypedAheadLinesHold() {
+        enterAndArm(at: 100)
+        type("git", at: 100.2)
+        type(" status", at: 100.4)
+        XCTAssertNotNil(typeahead.tty(client: term))
+        typeahead.note(.enter([]), at: 100.5)
+        type("gu", at: 100.6)
+        XCTAssertNotNil(typeahead.tty(client: term))
     }
 
     func testQuotedWordsDoNotHold() {
-        typeWord("gc", at: 100.2)
-        XCTAssertNotNil(window.tty(client: "com.example.term"))
-        typeWord("\"dkssud", at: 100.4)
-        XCTAssertNil(window.tty(client: "com.example.term"))
-        typeWord("gktpdy\"", at: 100.6)
-        XCTAssertNil(window.tty(client: "com.example.term"))
-        typeWord("ls", at: 100.8)
-        XCTAssertNotNil(window.tty(client: "com.example.term"))
+        enterAndArm(at: 100)
+        type("gc -m \"dkssud", at: 100.2)
+        XCTAssertNil(typeahead.tty(client: term))
+        type(" gktpdy\"", at: 100.3)
+        XCTAssertNil(typeahead.tty(client: term))
+        type(" ls", at: 100.4)
+        XCTAssertNotNil(typeahead.tty(client: term))
     }
 
-    func testArmingAgainClearsOpenQuote() {
-        typeWord("'dkssud", at: 100.2)
-        window.arm(tty: "/dev/ttys004", client: "com.example.term", at: 200)
-        typeWord("gu", at: 200.1)
-        XCTAssertEqual(window.tty(client: "com.example.term"), "/dev/ttys004")
+    func testApostropheInsideDoubleQuotesDoesNotOpenQuote() {
+        enterAndArm(at: 100)
+        type("echo \"it's\" gu", at: 100.2)
+        XCTAssertNotNil(typeahead.tty(client: term))
     }
 
-    func testTtyPathFromNotificationState() {
-        XCTAssertNil(TypeaheadWindow.path(state: 0))
-        XCTAssertEqual(TypeaheadWindow.path(state: 1), "/dev/ttys000")
-        XCTAssertEqual(TypeaheadWindow.path(state: 4), "/dev/ttys003")
-        XCTAssertEqual(TypeaheadWindow.path(state: 1235), "/dev/ttys1234")
+    func testBackspacedQuoteDoesNotOpenQuote() {
+        enterAndArm(at: 100)
+        type("'", at: 100.1)
+        typeahead.note(.backspace, at: 100.15)
+        type("gu", at: 100.2)
+        XCTAssertNotNil(typeahead.tty(client: term))
     }
 
-    func testCanonicalModeReadFromAnotherDescriptor() throws {
+    func testEnterAndResetCloseQuote() {
+        enterAndArm(at: 100)
+        type("echo 'dl", at: 100.1)
+        typeahead.note(.reset, at: 100.2)
+        type("gu", at: 100.3)
+        XCTAssertNotNil(typeahead.tty(client: term))
+    }
+}
+
+final class ShellTTYTests: XCTestCase {
+    func testModeReadFromAnotherDescriptor() throws {
         let master = posix_openpt(O_RDWR | O_NOCTTY)
         XCTAssertGreaterThanOrEqual(master, 0)
         defer { close(master) }
@@ -1113,12 +1144,41 @@ final class TypeaheadWindowTests: XCTestCase {
         XCTAssertEqual(tcgetattr(slave, &attributes), 0)
         attributes.c_lflag |= tcflag_t(ICANON)
         XCTAssertEqual(tcsetattr(slave, TCSANOW, &attributes), 0)
-        XCTAssertEqual(TypeaheadWindow.isCanonical(tty: path), true)
+        XCTAssertEqual(ShellTTY.mode(path: path), .canonical)
 
         attributes.c_lflag &= ~tcflag_t(ICANON)
         XCTAssertEqual(tcsetattr(slave, TCSANOW, &attributes), 0)
-        XCTAssertEqual(TypeaheadWindow.isCanonical(tty: path), false)
+        XCTAssertEqual(ShellTTY.mode(path: path), .raw)
 
-        XCTAssertNil(TypeaheadWindow.isCanonical(tty: "/dev/ttys-missing"))
+        XCTAssertEqual(ShellTTY.mode(path: "/dev/ttys-missing"), .unreadable(errno: ENOENT))
+    }
+
+    func testPathOfShellOnPseudoTerminal() throws {
+        let report = FileManager.default.temporaryDirectory.appendingPathComponent("sime-shell-tty-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: report) }
+        let script = Process()
+        script.executableURL = URL(fileURLWithPath: "/usr/bin/script")
+        script.arguments = ["-q", "/dev/null", "/bin/sh", "-c", "echo pid=$$ tty=$(tty) > \"$1\"; exec sleep 5", "sh", report.path]
+        script.standardOutput = FileHandle.nullDevice
+        script.standardInput = Pipe()
+        try script.run()
+        defer { script.terminate() }
+
+        var text = ""
+        let deadline = Date().addingTimeInterval(3)
+        while !text.contains("\n"), Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.02)
+            text = (try? String(contentsOf: report, encoding: .utf8)) ?? ""
+        }
+        let fields = Dictionary(uniqueKeysWithValues: text.split(whereSeparator: \.isWhitespace).compactMap { field -> (String, String)? in
+            let parts = field.split(separator: "=", maxSplits: 1)
+            return parts.count == 2 ? (String(parts[0]), String(parts[1])) : nil
+        })
+        let pid = try XCTUnwrap(fields["pid"].flatMap { pid_t($0) }, text)
+        let tty = try XCTUnwrap(fields["tty"], text)
+        XCTAssertTrue(tty.hasPrefix("/dev/ttys"), tty)
+        XCTAssertEqual(ShellTTY.path(pid: pid), tty)
+        XCTAssertEqual(ShellTTY.mode(path: tty), .canonical)
+        XCTAssertNil(ShellTTY.path(pid: 0))
     }
 }

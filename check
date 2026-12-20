@@ -23,7 +23,7 @@ for path in files:
         continue
     if path.endswith(".swift"):
         comment = re.compile(r"\s*//")
-    elif path.endswith((".sh", ".py")) or path in ("check", "build.sh"):
+    elif path.endswith((".sh", ".py", ".zsh")) or path in ("check", "build.sh"):
         comment = re.compile(r"\s*#(?!!)")
     else:
         continue
@@ -40,6 +40,15 @@ if count > budget:
     print(f"주석이 {count}줄로 상한 {budget}줄을 넘는다", file=sys.stderr)
 sys.exit(1 if multi or count > budget else 0)
 EOF
+
+zsh_log="$(mktemp -t sime-check-zsh)"
+zsh_key="$(cat Sime/sime.zsh scripts/test_sime_zsh.py /bin/zsh | shasum | cut -d' ' -f1)"
+zsh_pass=build/zsh-test.pass
+zsh_test=
+if [ "$(cat "$zsh_pass" 2>/dev/null)" != "$zsh_key" ]; then
+  python3 -I scripts/test_sime_zsh.py >"$zsh_log" 2>&1 &
+  zsh_test=$!
+fi
 
 dd=build/DerivedData
 traces="$(mktemp -t sime-check-traces)"
@@ -75,5 +84,9 @@ embedded = json.loads(html[begin:html.index("</script>", begin)])
 sys.exit(0 if embedded == json.load(open(traces_path, encoding="utf-8")) else 1)
 EOF
 
-rm -f "$log"
+if [ -n "$zsh_test" ]; then
+  wait "$zsh_test" || { tail -30 "$zsh_log" >&2; fail "zsh 통합 테스트 실패. 전체 로그: $zsh_log"; }
+  echo "$zsh_key" >"$zsh_pass"
+fi
+rm -f "$log" "$zsh_log"
 echo "check: 통과 (테스트 $passed개, $SECONDS초)"
