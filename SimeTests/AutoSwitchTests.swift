@@ -537,7 +537,7 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(space(), .rewrite(delete: 8, insert: "두벌식 ", then: nil))
         type("@dkssud")
         XCTAssertEqual(space(), .rewrite(delete: 6, insert: "안녕 ", then: nil))
-        for word in ["~/dl", "./dl", "-rf", "$dl", "gks/dud"] {
+        for word in ["~/dl", "./dl", "-rf", "$dl", "x=dl", "gks/dud"] {
             type(word)
             XCTAssertEqual(space(), .pass, word)
         }
@@ -1196,5 +1196,23 @@ final class ShellTTYTests: XCTestCase {
         XCTAssertEqual(ShellTTY.path(pid: pid), tty)
         XCTAssertEqual(ShellTTY.mode(path: tty), .canonical)
         XCTAssertNil(ShellTTY.path(pid: 0))
+    }
+}
+
+final class MarkerKeyTests: XCTestCase {
+    func testSyncAndSentinelKeysDiffer() {
+        XCTAssertNotEqual(KeystrokeRewriter.syncKeyCode, KeystrokeRewriter.sentinelKeyCode)
+    }
+
+    func testFlipKeyOnAMarkerKeyIsOff() {
+        let settings = OptHandler.shared
+        let defaults = UserDefaults(suiteName: OptHandler.testSuiteName)!
+        defer { defaults.removeObject(forKey: "flipKey") }
+        for marker in [KeystrokeRewriter.syncKeyCode, KeystrokeRewriter.sentinelKeyCode] {
+            defaults.set(Int(marker), forKey: "flipKey")
+            XCTAssertEqual(settings.flipKeyCode, -1)
+        }
+        defaults.set(80, forKey: "flipKey")
+        XCTAssertEqual(settings.flipKeyCode, 80)
     }
 }

@@ -10,7 +10,6 @@ final class BoundaryWaiter {
         let generation: Int
         var fromApp: [KeystrokeRewriter.QueuedKey] = []
         var fromTap: [KeystrokeRewriter.QueuedKey] = []
-        // 앱이 넘긴 키는 기다림이 시작될 때 이미 탭을 지난 키라 탭이 붙잡은 키보다 먼저 쳤다
         var queued: [KeystrokeRewriter.QueuedKey] { fromApp + fromTap }
     }
 
@@ -77,7 +76,6 @@ final class BoundaryWaiter {
     private func armSyncTimeout(_ generation: Int) {
         after(Self.syncLimit) { [weak self] in
             guard let self, let wait = self.wait, !wait.synced, wait.generation == generation else { return }
-            // 바꾸는 중에는 바꾸기가 표시 키를 붙잡았다가 끝난 뒤 다시 보내므로 더 기다린다
             if self.rewriting() {
                 Log.shared.debug("[AutoSwitch] 바꾸는 중이라 표시 키를 더 기다림")
                 self.armSyncTimeout(generation)

@@ -115,9 +115,8 @@ final class BoundaryWaitTests: XCTestCase {
         advance(BoundaryWaiter.limit - BoundaryWaiter.interval)
         XCTAssertTrue(finished.isEmpty)
         XCTAssertGreaterThan(retries, 10)
-        // 다시 읽는 시각이 limit에 조금 못 미치면 한 번 더 읽는다
         advance(BoundaryWaiter.interval * 2)
-        XCTAssertEqual(finished.count, 1)
+        XCTAssertEqual(finished.count, 1, "limit에 조금 못 미친 읽기 뒤에 한 번 더 읽고 판정한다")
         XCTAssertEqual(finished[0].caughtUp, false)
     }
 
@@ -140,12 +139,11 @@ final class BoundaryWaitTests: XCTestCase {
 
         _ = waiter.tapKey(letter)
         holdEnterFromTap()
-        // 첫 기다림의 타이머는 1.0초, 두 번째 기다림의 타이머는 1.5초에 닿는다
         advance(0.6)
-        XCTAssertEqual(finished.count, 1)
+        XCTAssertEqual(finished.count, 1, "첫 기다림의 1.0초 타이머가 두 번째 기다림을 끝냈다")
         XCTAssertTrue(waiter.isWaiting)
         advance(0.4)
-        XCTAssertEqual(finished.count, 2)
+        XCTAssertEqual(finished.count, 2, "두 번째 기다림의 1.5초 타이머가 판정하지 않았다")
     }
 
     func testSyncTimeoutWaitsWhileRewriting() {

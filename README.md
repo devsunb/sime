@@ -26,7 +26,7 @@ sh build.sh   # Release 빌드, 서명, ~/Library/Input Methods/Sime.app 에 설
 
 재부팅 뒤 ssh로 들어간 셸에서는 로그인 키체인을 쓰지 못해 서명이 `errSecInternalComponent`로 실패할 수 있음(macOS 27.2.1에서 확인). 그 Mac의 화면에서 연 터미널에서 실행함.
 
-검사는 `./check`로 돌림. 전체 테스트를 돌리고, 장면 페이지(`docs/auto-switch.html`)의 데이터가 지금 엔진과 같은지 봄. `./check --full`은 빈 DerivedData에서 빌드함.
+검사는 `./check`로 돌림. 주석, 테스트 대상의 소스 목록, 알림 이름을 정적으로 검사하고(`scripts/check_static.py`), 전체 테스트를 돌리고, 장면 페이지(`docs/auto-switch.html`)의 데이터가 지금 엔진과 같은지 봄. `./check --full`은 빈 DerivedData에서 빌드함.
 
 ### 2. 입력 소스 추가
 
@@ -269,7 +269,6 @@ DEBUG는 친 글자를 그대로 남긴다(`[Automata] preedit`). 진단이 끝�
 [2025-01-01 12:00:01.124][DEBUG] [Automata] preedit [r] [] []
 ```
 
-카테고리: `[App]`, `[Config]`, `[Input]`, `[Automata]`, `[Timing]`
 
 ### 현재 설정 확인
 

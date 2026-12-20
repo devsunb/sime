@@ -9,9 +9,8 @@ pb=/usr/libexec/PlistBuddy
 if [ $# -gt 0 ]; then
   f=$1
 else
-  # ABC를 빼면 남는 자판이 Sime뿐이라, Sime를 쓰고 있을 때만 뺀다
   if ! defaults read "$domain" AppleSelectedInputSources 2>/dev/null | grep -q dev.sunb.inputmethod.sime; then
-    echo "remove-abc: 지금 고른 입력 소스가 Sime가 아님. Sime를 고르고 영문이 들어가는지 본 뒤 다시 실행" >&2
+    echo "remove-abc: ABC를 빼면 남는 자판이 Sime뿐인데 지금 고른 입력 소스가 Sime가 아님. Sime를 고르고 영문이 들어가는지 본 뒤 다시 실행" >&2
     exit 1
   fi
   if ! { defaults read "$domain" "$key"; defaults read com.apple.inputsources AppleEnabledThirdPartyInputSources; } 2>/dev/null |

@@ -3,8 +3,6 @@ import Foundation
 final class Log: NSObject {
     static let shared = Log()
 
-    private static let suiteName = "dev.sunb.inputmethod.sime"
-
     private enum Keys {
         static let debug = "debug"
     }
@@ -14,7 +12,7 @@ final class Log: NSObject {
     private let dateFormatter: DateFormatter
     private let fileManager = FileManager.default
     private var fileHandle: FileHandle?
-    private let queue = DispatchQueue(label: "dev.sunb.inputmethod.sime.log", qos: .utility)
+    private let queue = DispatchQueue(label: OptHandler.suiteName + ".log", qos: .utility)
     private let lock = NSLock()
     private var _isDebugEnabled: Bool = false
     private var isDebugEnabled: Bool {
@@ -23,7 +21,7 @@ final class Log: NSObject {
     }
 
     private override init() {
-        self.defaults = UserDefaults(suiteName: Log.suiteName) ?? UserDefaults.standard
+        self.defaults = UserDefaults(suiteName: OptHandler.suiteNameInUse) ?? UserDefaults.standard
 
         if NSClassFromString("XCTestCase") != nil {
             logFile = fileManager.temporaryDirectory.appendingPathComponent("Sime-tests.log")

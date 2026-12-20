@@ -47,7 +47,6 @@ enum SessionAction: Equatable {
 final class AutoSwitchSession {
     static let shiftRolloverInterval: TimeInterval = 0.35
 
-    // 경로와 URL(~/dl/fd)이 조각마다 한글로 바뀌므로 /는 넣지 않는다
     static let wordEndCharacters: Set<Character> = ["(", ")"]
 
     private enum Boundary {
@@ -118,7 +117,6 @@ final class AutoSwitchSession {
     var documentNext: Character?
     private var cursor: Int?
     private var next: Character?
-    // 커서를 옮겨 고친 뒤에도 써야 하므로 reset에서 지우지 않는다
     private(set) var editStart: Int?
     private var tokenFollowsWord = false
 

@@ -1,8 +1,3 @@
-"""Sime/sime.zsh를 pty의 대화형 zsh에 source하고 키를 하나씩 보내, 가짜 notifyutil이 받은 인자를 본다.
-
-실행: python3 -I scripts/test_sime_zsh.py
-"""
-
 import os
 import pty
 import select

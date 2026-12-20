@@ -167,7 +167,6 @@ final class KeystrokeRewriter {
         for key in keys { post(key.keyCode, flags: key.flags) }
     }
 
-    // 바꾸기의 표시 키(F20)와 다른 키를 써야 그사이 바꾸기가 시작되어도 서로의 표시 키로 읽지 않는다
     static let syncKeyCode: CGKeyCode = 0x40
 
     func postSync() {
