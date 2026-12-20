@@ -318,9 +318,12 @@ final class AutoSwitchDetector {
         word.contains { $0.isUppercase && !shiftedKoreanKeys.contains($0) }
     }
 
+    static func isAcronym(_ keys: String) -> Bool {
+        keys.count >= 3 && keys == keys.uppercased()
+    }
+
     static func undoShiftRollover(_ keys: String) -> String {
-        let isAcronym = keys.count >= 3 && keys == keys.uppercased()
-        if isAcronym { return keys }
+        if isAcronym(keys) { return keys }
         var chars = Array(keys)
         var carrying = false
         for i in chars.indices {
@@ -363,6 +366,7 @@ final class AutoSwitchDetector {
         if lists.userSplitBlock.contains(core) || lists.userSplitBlock.contains(lower), composed.clean {
             return .korean(composed.text)
         }
+        if Self.isAcronym(core) { return .english }
         if Self.hasUppercaseOutsideShiftedKoreanKeys(core) {
             return split(core, wholeIsClean: false) ?? .english
         }

@@ -112,6 +112,14 @@ final class AutoSwitchDetectorTests: XCTestCase {
         XCTAssertEqual(verdict("GitHub"), .english)
     }
 
+    func testUppercaseAcronymOfShiftedKeysStaysEnglish() {
+        for word in ["TOTP", "TOR", "WEP"] {
+            XCTAssertEqual(verdict(word), .english, word)
+        }
+        XCTAssertEqual(detector.flipOrder(core: "TOR").first?.render(ParsedToken("TOR")), "썎")
+        XCTAssertEqual(verdict("TO"), .korean("썌"))
+    }
+
     func testFlipPutsWholeKoreanBeforeTypedAfterParticleSplit() {
         func order(_ keys: String) -> [String] {
             detector.flipOrder(core: keys).map { $0.render(ParsedToken(keys)) }
