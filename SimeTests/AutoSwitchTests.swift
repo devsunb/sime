@@ -439,6 +439,25 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(space(shift: true, at: 12), .rewrite(delete: 7, insert: "안녕 ", then: nil))
     }
 
+    func testShiftSpaceRewriteCountsAsFlip() {
+        type("dkssud")
+        let auto = space()
+        XCTAssertEqual(session.stat(after: auto), "auto")
+        let cycled = space(shift: true, at: 11)
+        XCTAssertEqual(cycled, .rewrite(delete: 3, insert: "dkssud ", then: nil))
+        XCTAssertEqual(session.stat(after: cycled), "flip")
+        type("ask")
+        XCTAssertEqual(session.stat(after: space(shift: true, at: 12)), "flip")
+        type("g", at: 13)
+        _ = session.handle(.character("O", shift: true, time: 13))
+        XCTAssertEqual(session.stat(after: space(shift: true, at: 13.1)), "auto")
+        type("dkssud")
+        XCTAssertEqual(session.stat(after: session.handle(.flip)), "flip")
+        XCTAssertEqual(session.stat(after: session.handle(.flip)), "flip")
+        type("ls")
+        XCTAssertNil(session.stat(after: space(at: 14)))
+    }
+
     func testShiftSpaceCyclesThroughParticleSplit() {
         type("ask")
         XCTAssertEqual(space(), .pass)

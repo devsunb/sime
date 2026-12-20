@@ -181,7 +181,15 @@ final class AutoSwitchSession {
         lastShiftedCharacterTime = nil
     }
 
+    private(set) var lastKeyFlips = false
+
+    func stat(after action: SessionAction) -> String? {
+        guard case .rewrite = action else { return nil }
+        return lastKeyFlips ? "flip" : "auto"
+    }
+
     func handle(_ key: SessionKey, documentCaughtUp: Bool = true) -> SessionAction {
+        lastKeyFlips = key == .flip
         tail = documentCaughtUp ? documentTail : nil
         documentTail = nil
         cursor = documentCursor
@@ -243,6 +251,7 @@ final class AutoSwitchSession {
                 settle()
                 return commit(.space, cycle: false)
             }
+            lastKeyFlips = true
             if !token.isEmpty {
                 settle()
                 return commit(.space, cycle: true)
