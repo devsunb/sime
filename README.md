@@ -10,17 +10,15 @@
 
 ## 설치
 
-미리 빌드한 앱은 없고, 직접 빌드해 설치한다. Xcode와 `Apple Development` 서명 인증서가 필요하다. 인증서는 Xcode 설정의 Accounts에서 만든다.
-
-### 1. 빌드와 설치
+### 1. Homebrew로 설치
 
 ```bash
-git clone https://github.com/devsunb/sime.git
-cd sime
-sh build.sh   # 검사, Release 빌드, 서명, ~/Library/Input Methods/Sime.app 에 설치
+brew install --cask devsunb/tap/sime
 ```
 
-새 판으로 바꿀 때도 `sh build.sh`만 다시 실행한다. 같은 인증서로 서명하므로 다시 빌드해도 3단계에서 켠 손쉬운 사용 권한이 유지된다. 어느 단계든 실패하면 이미 설치된 Sime는 그대로 남는다.
+새 판은 `brew upgrade --cask sime`으로 받는다. 설치하거나 업그레이드하면 실행 중인 Sime를 끝내고, 다음에 입력 소스를 쓸 때 새 판이 뜬다. 직접 빌드해 설치한 Sime가 이미 있으면 brew가 덮어쓰지 않으므로 `--force`를 붙인다.
+
+직접 빌드해 설치하는 방법은 [개발](#개발) 절에 있다.
 
 ### 2. 입력 소스 추가
 
@@ -238,6 +236,20 @@ rg -o "^\[[0-9-]+ .*\[Stats\] [a-z-]+" ~/Library/Logs/Sime.log | awk '{print sub
 
 ## 개발
 
+### 직접 빌드해 설치
+
+Xcode와 `Apple Development` 서명 인증서가 필요하다. 인증서는 Xcode 설정의 Accounts에서 만든다.
+
+```bash
+git clone https://github.com/devsunb/sime.git
+cd sime
+sh build.sh   # 검사, Release 빌드, 서명, ~/Library/Input Methods/Sime.app 에 설치
+```
+
+새 판으로 바꿀 때도 `sh build.sh`만 다시 실행한다. 같은 인증서로 서명하므로 다시 빌드해도 손쉬운 사용 권한이 유지된다. 어느 단계든 실패하면 이미 설치된 Sime는 그대로 남는다. Homebrew로 설치한 Sime와는 서명 인증서가 달라서, 둘 사이를 바꾸면 손쉬운 사용 권한을 다시 켜야 할 수 있다.
+
+### 검사
+
 검사는 `./check`로 돌린다. `build.sh`도 이 검사가 통과해야 빌드와 설치로 넘어간다. 검사가 하는 일은 다음과 같다.
 
 - 주석, 테스트 대상의 소스 목록, 알림 이름을 정적으로 검사한다(`scripts/check_static.py`).
@@ -246,6 +258,18 @@ rg -o "^\[[0-9-]+ .*\[Stats\] [a-z-]+" ~/Library/Logs/Sime.log | awk '{print sub
 - 장면 페이지(`docs/auto-switch.html`)의 데이터가 지금 엔진과 같은지 본다.
 
 `./check --full`은 빈 DerivedData에서 빌드해 같은 검사를 한다.
+
+### 릴리스
+
+릴리스는 `scripts/release.sh <버전>`으로 한다. universal 빌드, `Developer ID Application` 인증서로 서명, 공증, GitHub Release 업로드, tap 저장소(`devsunb/homebrew-tap`)의 cask 갱신까지 한 번에 한다.
+
+처음 한 번은 공증에 쓸 인증 정보를 키체인에 저장한다. 비밀번호는 Apple ID의 앱 암호를 쓰고, 명령이 물을 때 넣는다.
+
+```bash
+xcrun notarytool store-credentials devsunb --apple-id <Apple ID> --team-id <팀 ID>
+```
+
+tap 저장소는 이 저장소 옆 폴더(`../homebrew-tap`)에서 찾고, 다른 곳이면 `SIME_TAP_DIR`로 정한다. `SIME_RELEASE_PUBLISH=0`이면 빌드, 서명, 공증까지만 하고 `build/release`에 결과를 남긴다.
 
 ## 만든 배경
 
