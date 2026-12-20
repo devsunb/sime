@@ -1,8 +1,8 @@
 import Foundation
 
 final class KeyboardSemoi: Keyboard {
-    override init() {
-        super.init()
+    override init(clock: TimeProvider = SystemTimeProvider()) {
+        super.init(clock: clock)
         name = "세모이"
         chosungLayout = SemoiLayout.chosungLayout
         jungsungLayout = SemoiLayout.jungsungLayout

@@ -1,12 +1,34 @@
 import XCTest
 
+final class FakeClock: TimeProvider {
+    var time: TimeInterval = 1000
+
+    func now() -> TimeInterval { time }
+
+    func advance(ms: Double) { time += ms / 1000 }
+}
+
 final class KeyboardDubeolTests: XCTestCase {
 
     var keyboard: KeyboardDubeol!
+    var clock: FakeClock!
 
     override func setUp() {
         super.setUp()
-        keyboard = KeyboardDubeol()
+        clock = FakeClock()
+        keyboard = KeyboardDubeol(clock: clock)
+    }
+
+    private func typed(_ keys: [(String, Double)]) -> String {
+        let hangul = Hangul()
+        hangul.start(keyboard: keyboard)
+        for (key, gap) in keys {
+            clock.advance(ms: gap)
+            XCTAssertTrue(hangul.process(key), key)
+        }
+        hangul.flush()
+        let committed = hangul.consumeCommit()
+        return String(utf16CodeUnits: committed, count: committed.count)
     }
 
     override func tearDown() {
@@ -277,16 +299,20 @@ final class KeyboardDubeolTests: XCTestCase {
         XCTAssertTrue(result, "느린 입력 시 겹받침(ㄺ) 조합 가능해야 함")
     }
 
-    func testDoubleConsonantJongsungWithSameKey() {
+    func testDoubleTapJongsungNeedsThreshold() {
         keyboard.setDoubleConsonant(true)
+        keyboard.timingManager.doubleKeyThreshold = 150
 
-        var comp = Composition()
-        comp.chosung = "a"
-        comp.jungsung = "k"
-        comp.jongsung = "r"
+        XCTAssertEqual(typed([("a", 0), ("k", 50), ("r", 50), ("r", 50)]), "맊")
+        XCTAssertEqual(typed([("a", 0), ("k", 50), ("r", 50), ("r", 500)]), "막ㄱ")
+    }
 
-        let result = keyboard.jongsungProc(comp: &comp, nobreak: false, current: ["r"], i: 0)
-        XCTAssertTrue(result || comp.done, "연타 쌍자음 또는 글자 완성")
+    func testDoubleTapChosungNeedsThreshold() {
+        keyboard.setDoubleConsonant(true)
+        keyboard.timingManager.doubleKeyThreshold = 150
+
+        XCTAssertEqual(typed([("r", 0), ("r", 50), ("k", 50)]), "까")
+        XCTAssertEqual(typed([("r", 0), ("r", 1000), ("k", 50)]), "ㄱ가")
     }
 
     func testDoubleConsonantOverflowInFallback() {
@@ -298,34 +324,24 @@ final class KeyboardDubeolTests: XCTestCase {
         comp.jungsung = "k"
         comp.jongsung = "fr"
 
-        for _ in 0..<4 {
+        for _ in 0..<5 {
+            clock.advance(ms: 50)
             keyboard.timingManager.recordKeyInput()
         }
-        keyboard.timingManager.recordKeyInput()
 
         let current = ["a", "k", "f", "r", "r"]
         keyboard.fallbackProc(comp: &comp, current: current, i: 4)
 
-        XCTAssertTrue(comp.done, "fallbackProc 후 글자 완성되어야 함")
+        XCTAssertTrue(comp.done)
+        XCTAssertEqual(comp.jongsung, "f")
     }
 
-    func testDoubleConsonantOverflowWithManualTiming() {
+    func testDoubleTapAfterCompoundJongsungStartsNextSyllable() {
         keyboard.setDoubleConsonant(true)
         keyboard.timingManager.doubleKeyThreshold = 150
 
-        keyboard.timingManager.clearInputTimes()
-
-        var automata = Automata(keyboard)
-        automata.current = ["a", "k", "f", "r", "r"]
-
-        for _ in 0..<5 {
-            keyboard.timingManager.recordKeyInput()
-        }
-
-        let comp = automata.composite(current: automata.current)
-
-        XCTAssertTrue(comp.done || comp.jongsung == "f" || comp.jongsung == "fr",
-                      "연타 쌍자음 처리 또는 겹받침 유지")
+        XCTAssertEqual(typed([("a", 0), ("k", 50), ("f", 50), ("r", 50), ("r", 50), ("k", 50)]), "말까")
+        XCTAssertEqual(typed([("a", 0), ("k", 50), ("f", 50), ("r", 50), ("r", 500), ("k", 50)]), "맑가")
     }
 
     func testNfdChosungOnly() {
