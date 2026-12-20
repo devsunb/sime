@@ -17,7 +17,8 @@ class InstallCase(unittest.TestCase):
         self.bin = self.root / "bin"
         self.bin.mkdir()
         self.calls = self.root / "calls.log"
-        self.fake("pkill", 'echo "pkill $*" >> "$CALLS"')
+        self.fake("pkill", 'echo "pkill $* $(plutil -extract CFBundleVersion raw '
+                           '"$SIME_INSTALL_DIR/Sime.app/Contents/Info.plist")" >> "$CALLS"')
         self.dir = self.root / "Input Methods"
         self.dir.mkdir()
         self.installed = self.dir / "Sime.app"
@@ -59,6 +60,39 @@ class InstallCase(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.version(self.installed), "1")
         self.assertFalse(self.calls.exists())
+
+    def test_replaces_installed_app_before_restarting(self):
+        self.bundle(self.installed, "1")
+        result = self.install(self.bundle(self.root / "build" / "Sime.app", "2"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.version(self.installed), "2")
+        self.assertEqual(self.calls.read_text(), "pkill -x Sime 2\n")
+        self.assertEqual(os.listdir(self.dir), ["Sime.app"])
+
+    def test_first_install(self):
+        result = self.install(self.bundle(self.root / "build" / "Sime.app", "2"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.version(self.installed), "2")
+        self.assertEqual(os.listdir(self.dir), ["Sime.app"])
+
+    def test_restores_installed_app_when_move_fails(self):
+        failed = self.root / "mv-failed"
+        self.fake("mv", f'for last; do :; done\nif [ "$last" = "{self.installed}" ] && [ ! -e "{failed}" ]; then\n'
+                        f'  touch "{failed}"\n  exit 1\nfi\nexec /bin/mv "$@"')
+        self.bundle(self.installed, "1")
+        result = self.install(self.bundle(self.root / "build" / "Sime.app", "2"))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.version(self.installed), "1")
+        self.assertEqual(os.listdir(self.dir), ["Sime.app"])
+        self.assertFalse(self.calls.exists())
+
+    def test_restores_installed_app_when_restart_fails(self):
+        self.fake("pkill", "exit 3")
+        self.bundle(self.installed, "1")
+        result = self.install(self.bundle(self.root / "build" / "Sime.app", "2"))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.version(self.installed), "1")
+        self.assertEqual(os.listdir(self.dir), ["Sime.app"])
 
 
 if __name__ == "__main__":

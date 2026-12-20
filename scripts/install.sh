@@ -11,6 +11,22 @@ codesign --verify --strict "$app"
 codesign -dv "$app" 2>&1 | grep -q '^CodeDirectory .*flags=[^ ]*runtime' || { echo "install: 서명에 hardened runtime이 없어 설치하지 않는다" >&2; exit 1; }
 
 installed="$dir/Sime.app"
-pkill -x Sime || true
-rm -rf "$installed"
-mv "$app" "$installed"
+staged="$dir/.Sime.app.new"
+backup="$dir/.Sime.app.old"
+rollback() {
+  rm -rf "$staged"
+  if [ -e "$backup" ]; then
+    { rm -rf "$installed" && mv "$backup" "$installed"; } || { echo "install: $1. 설치본을 되돌리지 못했다. 백업: $backup" >&2; exit 1; }
+  fi
+  echo "install: $1. 설치본은 그대로 두었다" >&2
+  exit 1
+}
+
+rm -rf "$staged" "$backup"
+mv "$app" "$staged" || rollback "새 판을 설치 폴더로 옮기지 못했다"
+if [ -e "$installed" ]; then
+  mv "$installed" "$backup" || rollback "설치본을 백업하지 못했다"
+fi
+mv "$staged" "$installed" || rollback "새 판을 설치하지 못했다"
+pkill -x Sime || [ $? -eq 1 ] || rollback "Sime를 다시 띄우지 못했다"
+rm -rf "$backup"
