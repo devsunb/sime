@@ -184,12 +184,15 @@ open class SimeInputController: IMKInputController {
             let modified = flags.contains(.maskCommand) || flags.contains(.maskAlternate) || flags.contains(.maskControl)
             let key = SessionKey.tapBoundary(keyCode: keyCode, modifiers: Self.modifiers(flags))
             // 탭은 앱보다 먼저 키를 봐서, 바쁜 앱이 아직 넘기지 않은 앞 글자를 표시 키로 기다린다
-            if let key, boundary.holdsTapBoundary, !rewriter.isBusy, !IsSecureEventInputEnabled() {
+            if let key, boundary.holdsTapBoundary, !IsSecureEventInputEnabled() {
                 Log.shared.debug("[AutoSwitch] tap boundary key=\(keyCode) held controller=\(ObjectIdentifier(self).hashValue) front=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "nil")")
                 startBoundaryWait(key, original: KeystrokeRewriter.QueuedKey(keyCode: CGKeyCode(keyCode), flags: flags),
                                   sender: client(), synced: false)
                 previewPanel.hide()
                 return true
+            }
+            if key != nil, !autoSwitch.token.isEmpty {
+                Log.shared.info("[Stats] tap-pass key=\(keyCode) typed=\(boundary.typedSinceSync) delivers=\(boundary.clientDelivers) front=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "nil")")
             }
             handleAutoSwitchTap(keyCode: keyCode, modified: modified)
             return false
