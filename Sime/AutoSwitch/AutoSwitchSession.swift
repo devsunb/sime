@@ -93,6 +93,13 @@ final class AutoSwitchSession {
         var suffix = " "
         var flipIndex: Int?
         var order: [TokenVerdict]?
+        var origin = Origin.uncounted
+    }
+
+    private enum Origin {
+        case typed(String)
+        case found(String)
+        case uncounted
     }
 
     enum FrontMerge: Equatable {
@@ -110,7 +117,7 @@ final class AutoSwitchSession {
     private var last: Committed?
     private var lastShiftedCharacterTime: TimeInterval?
     var shiftSpaceFlips = true
-    var learnKorean: ((String) -> Void)?
+    var recordChoice: ((_ keys: String, _ text: String, _ flipped: Bool) -> Void)?
     var documentTail: String?
     private var tail: String?
     var documentCursor: Int?
@@ -209,7 +216,7 @@ final class AutoSwitchSession {
         documentNext = nil
         switch key {
         case let .character(ch, shift, time):
-            settle()
+            settle(mayBeFixingTypo: last?.suffix.isEmpty ?? false)
             if Self.wordEndCharacters.contains(ch), !token.isEmpty {
                 let action = commit(.character(ch), cycle: false)
                 lastShiftedCharacterTime = shift ? time : nil
@@ -246,7 +253,7 @@ final class AutoSwitchSession {
             last = nil
             return action
         case let .move(keyCode, modifiers):
-            settle()
+            settle(mayBeFixingTypo: true)
             let action = commit(.move(keyCode, modifiers), cycle: false)
             reset()
             return action
@@ -272,14 +279,21 @@ final class AutoSwitchSession {
         }
     }
 
-    private func settle() {
-        guard let last, let learnKorean else { return }
-        let verdict = last.verdict
-        guard verdict.language == .korean, verdict.keep == 0 else { return }
-        let core = last.token.core
-        let auto = detector.verdict(core: core)
-        guard auto.language == .korean, auto.keep > 0, auto != verdict else { return }
-        learnKorean(core)
+    private func settle(mayBeFixingTypo: Bool = false) {
+        guard let last else { return }
+        if mayBeFixingTypo, last.verdict.language == .english, case .found = last.origin { return }
+        record(last)
+    }
+
+    private func record(_ word: Committed) {
+        let core = word.token.core
+        guard !core.isEmpty, !detector.isFixedByUser(core) else { return }
+        let text = word.verdict.text(core: core)
+        switch word.origin {
+        case let .typed(first): recordChoice?(core, text, text != first)
+        case let .found(first): if text != first { recordChoice?(core, text, true) }
+        case .uncounted: break
+        }
     }
 
     private func commit(_ boundary: Boundary, cycle: Bool) -> SessionAction {
@@ -320,10 +334,13 @@ final class AutoSwitchSession {
             verdict = holdsEnglish || insideEdit ? .english : detector.verdict(core: parsed.core)
         }
 
+        let counted = !holdsEnglish && !insideEdit && front.isEmpty
+        let origin = counted ? Origin.typed(detector.verdict(core: parsed.core).text(core: parsed.core)) : .uncounted
+        let word = Committed(token: parsed, verdict: verdict, suffix: boundary.suffix, flipIndex: flipIndex,
+                             order: mergedOrder, origin: origin)
         token = ""
-        last = boundary.keepsWord
-            ? Committed(token: parsed, verdict: verdict, suffix: boundary.suffix, flipIndex: flipIndex, order: mergedOrder)
-            : nil
+        last = boundary.keepsWord ? word : nil
+        if !boundary.keepsWord, canRewrite { record(word) }
 
         let (delete, insert) = Self.difference(from: typed, to: verdict.render(parsed))
         if delete == 0, insert.isEmpty {
@@ -447,7 +464,8 @@ final class AutoSwitchSession {
             editStart = cursor - found.suffix.utf16.count - found.word.utf16.count
         }
         Log.shared.debug("[AutoSwitch] 커서 앞 단어를 바꿈 length=\(found.word.count) index=\(index)/\(order.count)")
-        last = Committed(token: parsed, verdict: next, suffix: found.suffix, flipIndex: index)
+        let foundCore = String(found.word.dropFirst(parsed.leading.count).dropLast(parsed.trailing.count))
+        last = Committed(token: parsed, verdict: next, suffix: found.suffix, flipIndex: index, origin: .found(foundCore))
         return .rewrite(delete: delete, insert: insert, then: nil)
     }
 
@@ -476,7 +494,8 @@ final class AutoSwitchSession {
         }
         let (delete, insert) = Self.difference(from: current + suffix, to: next.render(committed.token) + suffix)
         guard delete > 0 || !insert.isEmpty else { return nil }
-        last = Committed(token: committed.token, verdict: next, suffix: suffix, flipIndex: flipIndex, order: committed.order)
+        last = Committed(token: committed.token, verdict: next, suffix: suffix, flipIndex: flipIndex, order: committed.order,
+                         origin: committed.origin)
         return .rewrite(delete: delete, insert: insert, then: nil)
     }
 
