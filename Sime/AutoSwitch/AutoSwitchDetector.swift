@@ -235,7 +235,7 @@ final class UserWordFiles {
         return true
     }
 
-    static let learnedHeader = "# Sime가 고친 단어의 결과별 횟수를 적는 파일이다. 줄마다 키열, 결과, 횟수를 적고 가장 많은 결과로 바꾼다. 줄을 지우면 잊는다.\n"
+    static let learnedHeader = "# 고친 단어의 결과별 횟수. 가장 많은 결과로 바꾼다. 줄을 지우면 잊는다.\n# 형식: 키열 결과 횟수 [결과 횟수 ...]\n"
 
     private var learnedURL: URL { directory.appendingPathComponent("learned.txt").resolvingSymlinksInPath() }
 
