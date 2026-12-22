@@ -497,7 +497,7 @@ open class SimeInputController: IMKInputController {
         }
         let action = handleSessionKey(key, sender)
         if let stat = autoSwitch.stat(after: action) { Log.shared.info("[Stats] \(stat)") }
-        if key == .flip, action == .consume {
+        if key == .flip, action == .consume, !autoSwitch.blockedRewrite {
             Log.shared.info("[Stats] flip-none")
             let client = (sender as? IMKTextInput)?.bundleIdentifier() ?? "nil"
             let ago = Int(Date().timeIntervalSince(lastClear.time) * 1000)
