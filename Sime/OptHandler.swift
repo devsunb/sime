@@ -68,7 +68,7 @@ final class OptHandler: NSObject {
             Keys.flipKey: 0x50,
             Keys.shiftSpaceFlip: 1,
             Keys.firstWordEnglishFields: ["Search for apps or commands"],
-            Keys.inlineCompletionApps: ["com.apple.campo"]
+            Keys.inlineCompletionApps: ["com.apple.campo", "org.mozilla.firefox", "org.mozilla.firefoxdeveloperedition", "org.mozilla.nightly"]
         ])
     }
 
