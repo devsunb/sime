@@ -182,6 +182,8 @@ final class AutoSwitchSession {
     }
 
     private(set) var lastKeyFlips = false
+    var canRewrite = true
+    private(set) var blockedRewrite = false
 
     func stat(after action: SessionAction) -> String? {
         guard case .rewrite = action else { return nil }
@@ -189,6 +191,15 @@ final class AutoSwitchSession {
     }
 
     func handle(_ key: SessionKey, documentCaughtUp: Bool = true) -> SessionAction {
+        let action = route(key, documentCaughtUp: documentCaughtUp)
+        blockedRewrite = false
+        guard !canRewrite, case .rewrite = action else { return action }
+        blockedRewrite = true
+        reset()
+        return key == .flip ? .consume : .pass
+    }
+
+    private func route(_ key: SessionKey, documentCaughtUp: Bool) -> SessionAction {
         lastKeyFlips = key == .flip
         tail = documentCaughtUp ? documentTail : nil
         documentTail = nil

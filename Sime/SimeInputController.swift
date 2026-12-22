@@ -485,8 +485,9 @@ open class SimeInputController: IMKInputController {
         let key = sessionKey(for: event)
         autoSwitch.shiftSpaceFlips = OptHandler.shared.shiftSpaceFlipEnabled
         if key.isBoundary {
+            autoSwitch.canRewrite = AXIsProcessTrusted()
             prepareBoundary(sender)
-            if !boundary.isWaiting, autoSwitch.documentLags {
+            if !boundary.isWaiting, autoSwitch.canRewrite, autoSwitch.documentLags {
                 let flags = KeystrokeRewriter.flags(event.modifierFlags)
                 startBoundaryWait(key, original: KeystrokeRewriter.QueuedKey(keyCode: CGKeyCode(event.keyCode), flags: flags),
                                   sender: sender, synced: true)
@@ -515,6 +516,11 @@ open class SimeInputController: IMKInputController {
             Log.shared.debug("[AutoSwitch] repeat key=\(event.keyCode) token=\(autoSwitch.token.count)")
         }
         let consumed = perform(action, sender)
+        if autoSwitch.blockedRewrite {
+            Log.shared.error("[AutoSwitch] 손쉬운 사용 권한이 없어 바꾸지 않음")
+            if let client = sender as? IMKTextInput { previewPanel.show(text: Self.noPermissionNotice, client: client) }
+            return consumed
+        }
         if case .character = key { holdFirstWord(sender) }
         updatePreview(sender)
         return consumed
@@ -743,8 +749,10 @@ open class SimeInputController: IMKInputController {
             previewPanel.hide()
             return
         }
-        previewPanel.show(text: preview, client: client)
+        previewPanel.show(text: AXIsProcessTrusted() ? preview : Self.noPermissionNotice, client: client)
     }
+
+    static let noPermissionNotice = "손쉬운 사용 권한이 없어 영문으로 둡니다"
 
     private func toAscii(_ keyCode: UInt16, _ flags: NSEvent.ModifierFlags) -> String? {
         guard keyCode < asciiMap.count else { return nil }

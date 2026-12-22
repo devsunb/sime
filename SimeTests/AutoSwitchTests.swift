@@ -231,6 +231,23 @@ final class AutoSwitchSessionTests: XCTestCase {
         session.handle(.space(shift: shift, time: time))
     }
 
+    func testWordStaysTypedWhenRewritesCannotBeSent() {
+        session.canRewrite = false
+        type("dkssud")
+        XCTAssertEqual(space(), .pass)
+        XCTAssertTrue(session.blockedRewrite)
+        type("rhks")
+        XCTAssertEqual(session.handle(.flip), .consume)
+        XCTAssertTrue(session.blockedRewrite)
+        type("ls")
+        XCTAssertEqual(space(), .pass)
+        XCTAssertFalse(session.blockedRewrite)
+        session.canRewrite = true
+        type("dkssud")
+        XCTAssertEqual(space(), .rewrite(delete: 6, insert: "안녕 ", then: nil))
+        XCTAssertFalse(session.blockedRewrite)
+    }
+
     func testFlipWithoutWordFlipsHangulBeforeCursor() {
         session.documentTail = "오늘 안녕하세오 "
         XCTAssertEqual(session.handle(.flip), .rewrite(delete: 6, insert: "dkssudgktpdh ", then: nil))
