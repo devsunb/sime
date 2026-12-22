@@ -17,8 +17,11 @@ struct TokenVerdict: Equatable {
     }
 
     func render(_ token: ParsedToken) -> String {
-        guard language == .korean else { return token.leading + token.core + token.trailing }
-        return token.leading + String(token.core.prefix(keep)) + hangul + token.trailing
+        token.leading + text(core: token.core) + token.trailing
+    }
+
+    func text(core: String) -> String {
+        language == .korean ? String(core.prefix(keep)) + hangul : core
     }
 }
 
@@ -156,6 +159,10 @@ enum StrictDubeol {
     }
 }
 
+typealias TypedKeys = String
+typealias ResultText = String
+typealias LearnedWords = [TypedKeys: [ResultText: Int]]
+
 struct AutoSwitchLists {
     var english: Set<String>
     var splitBlock: Set<String>
@@ -164,6 +171,7 @@ struct AutoSwitchLists {
     var userEnglish: Set<String> = []
     var userKorean: Set<String> = []
     var userSplitBlock: Set<String> = []
+    var learned: LearnedWords = [:]
 
     static func words(_ literal: String) -> Set<String> {
         Set(literal.split(separator: "\n").map(String.init).filter { !$0.isEmpty })
@@ -179,8 +187,9 @@ struct AutoSwitchLists {
     static func current(_ files: UserWordFiles = .shared) -> AutoSwitchLists {
         var lists = builtin
         lists.userEnglish = files.english
-        lists.userKorean = files.korean.union(files.learned)
+        lists.userKorean = files.korean
         lists.userSplitBlock = files.koreanPrefixes
+        lists.learned = files.learned
         return lists
     }
 }
@@ -193,7 +202,7 @@ final class UserWordFiles {
     private(set) var english: Set<String> = []
     private(set) var korean: Set<String> = []
     private(set) var koreanPrefixes: Set<String> = []
-    private(set) var learned: Set<String> = []
+    private(set) var learned: LearnedWords = [:]
     private var stamps: [String: Date] = [:]
     private var lastCheck = Date.distantPast
     var checkInterval: TimeInterval = 1
@@ -221,37 +230,98 @@ final class UserWordFiles {
         let koreanLines = read("korean.txt")
         korean = koreanLines.filter { !$0.hasSuffix("*") }
         koreanPrefixes = Set(koreanLines.filter { $0.hasSuffix("*") && $0.count > 1 }.map { String($0.dropLast()) })
-        learned = read("learned.txt")
+        learned = readLearned()
         Log.shared.info("[Words] english=\(english.count) korean=\(korean.count) prefixes=\(koreanPrefixes.count) learned=\(learned.count) from \(directory.path)")
         return true
     }
 
-    static let learnedHeader = "# Sime가 바꾸기 키로 고친 단어를 적는 파일이다. korean.txt처럼 늘 한글로 바꾼다. 줄을 지우면 잊는다.\n"
+    static let learnedHeader = "# Sime가 고친 단어의 결과별 횟수를 적는 파일이다. 줄마다 키열, 결과, 횟수를 적고 가장 많은 결과로 바꾼다. 줄을 지우면 잊는다.\n"
+
+    private var learnedURL: URL { directory.appendingPathComponent("learned.txt").resolvingSymlinksInPath() }
 
     @discardableResult
-    func learn(_ keys: String) -> Bool {
-        guard !keys.isEmpty, !korean.contains(keys), !learned.contains(keys) else { return false }
-        let url = directory.appendingPathComponent("learned.txt")
+    func record(_ keys: String, as text: String, flipped: Bool) -> Bool {
+        guard flipped || learned[keys] != nil else { return false }
+        guard !keys.isEmpty, keys.allSatisfy(\.isASCII), !(keys + text).contains(where: \.isWhitespace) else { return false }
+        let url = learnedURL
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            if !FileManager.default.fileExists(atPath: url.path) {
-                try Self.learnedHeader.write(to: url, atomically: true, encoding: .utf8)
+            let exists = FileManager.default.fileExists(atPath: url.path)
+            let content = exists ? try String(contentsOf: url, encoding: .utf8) : Self.learnedHeader
+            var words = Self.parseLearned(content).words
+            let forgottenByUser = words[keys] == nil
+            guard flipped || !forgottenByUser else {
+                learned = words
+                return false
             }
-            let handle = try FileHandle(forUpdating: url)
-            defer { try? handle.close() }
-            let end = try handle.seekToEnd()
-            var line = keys + "\n"
-            if end > 0 {
-                try handle.seek(toOffset: end - 1)
-                if try handle.read(upToCount: 1) != Data("\n".utf8) { line = "\n" + line }
+            words[keys, default: [:]][text, default: 0] += 1
+            let line = Self.learnedLine(keys, words[keys] ?? [:])
+            var lines = content.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
+            if lines.last == "" { lines.removeLast() }
+            let own = lines.indices.filter { Self.learnedFields(lines[$0]).first == keys }
+            if let first = own.first {
+                lines[first] = line
+                for index in own.dropFirst().reversed() { lines.remove(at: index) }
+            } else {
+                lines.append(line)
             }
-            try handle.write(contentsOf: Data(line.utf8))
+            try (lines.joined(separator: "\n") + "\n").write(to: url, atomically: true, encoding: .utf8)
+            learned = words
+            stamps["learned.txt"] = try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
         } catch {
             Log.shared.error("[Words] \(url.path) 쓰기 실패: \(error.localizedDescription)")
             return false
         }
-        learned.insert(keys)
         return true
+    }
+
+    private static func learnedLine(_ keys: String, _ counts: [String: Int]) -> String {
+        let results = counts.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
+        return ([keys] + results.flatMap { [$0.key, String($0.value)] }).joined(separator: " ")
+    }
+
+    private static func learnedFields(_ line: String) -> [String] {
+        Array(line.split(whereSeparator: \.isWhitespace).map(String.init).prefix { $0 != "#" })
+    }
+
+    static func parseLearned(_ content: String) -> (words: LearnedWords, badLines: [Int]) {
+        let composer = DubeolComposer()
+        var words: LearnedWords = [:]
+        var badLines: [Int] = []
+        for (index, line) in content.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).enumerated() {
+            let fields = learnedFields(String(line))
+            guard let keys = fields.first else { continue }
+            var counts: [String: Int] = [:]
+            let isKeysOnlyFormat = fields.count == 1
+            if isKeysOnlyFormat, let whole = composer.compose(AutoSwitchDetector.undoShiftRollover(keys)) {
+                counts[whole.text] = 1
+            } else if fields.count > 1, fields.count % 2 == 1 {
+                for at in stride(from: 1, to: fields.count, by: 2) {
+                    guard let count = Int(fields[at + 1]), (1...1_000_000_000).contains(count) else {
+                        counts = [:]
+                        break
+                    }
+                    counts[fields[at], default: 0] += count
+                }
+            }
+            if counts.isEmpty { badLines.append(index + 1) }
+            words[keys, default: [:]].merge(counts, uniquingKeysWith: +)
+            if words[keys]?.isEmpty == true { words[keys] = nil }
+        }
+        return (words, badLines)
+    }
+
+    private func readLearned() -> LearnedWords {
+        let url = learnedURL
+        guard FileManager.default.fileExists(atPath: url.path) else { return [:] }
+        do {
+            let (words, badLines) = Self.parseLearned(try String(contentsOf: url, encoding: .utf8))
+            if !badLines.isEmpty { Log.shared.error("[Words] \(url.path) 형식이 틀려 건너뛴 줄: \(badLines)") }
+            return words
+        } catch {
+            Log.shared.error("[Words] \(url.path) 읽기 실패: \(error.localizedDescription)")
+            return [:]
+        }
     }
 
     private func read(_ name: String) -> Set<String> {
@@ -349,6 +419,29 @@ final class AutoSwitchDetector {
     }
 
     func verdict(core typed: String) -> TokenVerdict {
+        learnedVerdict(typed) ?? builtinVerdict(core: typed)
+    }
+
+    func isFixedByUser(_ typed: String) -> Bool {
+        let core = Self.undoShiftRollover(typed)
+        let letters = Self.afterPrefix(core)?.1 ?? core
+        return [letters, letters.lowercased()].contains {
+            lists.userEnglish.contains($0) || lists.userKorean.contains($0) || lists.userSplitBlock.contains($0)
+        }
+    }
+
+    private func learnedVerdict(_ typed: String) -> TokenVerdict? {
+        guard let counts = lists.learned[typed], !isFixedByUser(typed) else { return nil }
+        let builtin = builtinVerdict(core: typed)
+        var best = builtin
+        for item in [builtin] + ownCandidates(core: typed)
+        where counts[item.text(core: typed), default: 0] > counts[best.text(core: typed), default: 0] {
+            best = item
+        }
+        return best
+    }
+
+    private func builtinVerdict(core typed: String) -> TokenVerdict {
         guard !typed.isEmpty else { return .english }
         let core = Self.undoShiftRollover(typed)
         if let (cut, suffix, kind) = Self.afterPrefix(core), kind != .other {
@@ -382,6 +475,10 @@ final class AutoSwitchDetector {
     }
 
     func candidates(core typed: String) -> [TokenVerdict] {
+        Self.uniqueByText(ownCandidates(core: typed) + [verdict(core: typed)], core: typed)
+    }
+
+    private func ownCandidates(core typed: String) -> [TokenVerdict] {
         let core = Self.undoShiftRollover(typed)
         var list: [TokenVerdict] = [.english]
         var afterName: [TokenVerdict] = []
@@ -404,8 +501,7 @@ final class AutoSwitchDetector {
                 ?? (typed == core ? nil : gluedWords(typed, wholeIsComplete: complete)) { list.append(glued) }
             if let composed = composer.compose(core) { list.append(.korean(composed.text)) }
         }
-        list.append(verdict(core: typed))
-        return Self.uniqueByText(list, core: typed)
+        return list
     }
 
     private static func uniqueByText(_ list: [TokenVerdict], core: String) -> [TokenVerdict] {
