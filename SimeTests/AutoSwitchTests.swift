@@ -1007,6 +1007,44 @@ final class KeystrokeRewriterTests: XCTestCase {
         XCTAssertFalse(rewriter.isBusy)
     }
 
+    func testRewriteSendsOneMoreBackspaceForAnInlineCompletionSelection() {
+        let (rewriter, posted) = rewriter()
+        let client = FakeClient(bundle: "org.mozilla.firefoxdeveloperedition")
+        client.cursor = 2
+        client.selectionLength = 10
+        rewriter.start(deleteCount: 2, text: "샤 ", then: nil, client: client, verifiesCursor: true)
+        let backspace = KeystrokeRewriter.backspaceKeyCode
+        XCTAssertEqual(posted(), [backspace, backspace, backspace, KeystrokeRewriter.sentinelKeyCode])
+        for _ in 0..<3 { XCTAssertEqual(rewriter.intercept(keyDown(backspace), client: client), false) }
+        client.cursor = 0
+        client.selectionLength = 0
+        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode), client: client), true)
+        XCTAssertEqual(posted().count, 4)
+        XCTAssertEqual(client.inserted, ["샤 "])
+    }
+
+    func testRewriteIgnoresSelectionInUncheckedApps() {
+        let (rewriter, posted) = rewriter()
+        let client = FakeClient(bundle: "com.tinyspeck.slackmacgap")
+        client.cursor = 2
+        client.selectionLength = 2
+        rewriter.start(deleteCount: 2, text: "안녕", then: nil, client: client)
+        let backspace = KeystrokeRewriter.backspaceKeyCode
+        XCTAssertEqual(posted(), [backspace, backspace, KeystrokeRewriter.sentinelKeyCode])
+    }
+
+    func testRewriteDoesNotResendWhenMoreThanOneBackspaceIsMissing() {
+        let (rewriter, posted) = rewriter()
+        let client = FakeClient(bundle: "org.mozilla.firefox")
+        client.cursor = 7
+        rewriter.start(deleteCount: 7, text: "안녕하세요", then: nil, client: client, verifiesCursor: true)
+        let before = posted().count
+        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode), client: client), true)
+        advance(KeystrokeRewriter.settleLimit + KeystrokeRewriter.settleStep)
+        XCTAssertEqual(posted().count, before)
+        XCTAssertEqual(client.inserted, ["안녕하세요"])
+    }
+
     func testRewriteResendsOnlyOnce() {
         let (rewriter, _) = rewriter()
         let client = FakeClient(bundle: "com.apple.campo")
@@ -1186,10 +1224,11 @@ private final class FakeClient: NSObject, IMKTextInput {
     let bundle: String
     var inserted: [String] = []
     var cursor = NSNotFound
+    var selectionLength = 0
     init(bundle: String) { self.bundle = bundle }
     func insertText(_ string: Any!, replacementRange: NSRange) { inserted.append(string as? String ?? "") }
     func setMarkedText(_ string: Any!, selectionRange: NSRange, replacementRange: NSRange) {}
-    func selectedRange() -> NSRange { NSRange(location: cursor, length: 0) }
+    func selectedRange() -> NSRange { NSRange(location: cursor, length: selectionLength) }
     func markedRange() -> NSRange { NSRange(location: NSNotFound, length: 0) }
     func attributedSubstring(from range: NSRange) -> NSAttributedString! { nil }
     func length() -> Int { 0 }

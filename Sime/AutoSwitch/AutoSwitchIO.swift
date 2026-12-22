@@ -62,14 +62,18 @@ final class KeystrokeRewriter {
         }
         generation += 1
         let current = generation
-        let cursor = client.selectedRange().location
-        pending = Pending(deleteCount: deleteCount, remainingBackspaces: deleteCount, text: text, then: then, client: client,
+        let selection = client.selectedRange()
+        let cursor = selection.location
+        let clearsSelection = verifiesCursor && cursor != NSNotFound && selection.length != NSNotFound && selection.length > 0
+        if clearsSelection { Log.shared.info("[Stats] clear-selection client=\(client.bundleIdentifier() ?? "nil")") }
+        let backspaces = deleteCount + (clearsSelection ? 1 : 0)
+        pending = Pending(deleteCount: deleteCount, remainingBackspaces: backspaces, text: text, then: then, client: client,
                           bundle: client.bundleIdentifier(), queued: queued, generation: current,
                           expectedCursor: cursor == NSNotFound || cursor < deleteCount ? nil : cursor - deleteCount,
                           verifiesCursor: verifiesCursor)
-        for _ in 0..<deleteCount { post(Self.backspaceKeyCode) }
+        for _ in 0..<backspaces { post(Self.backspaceKeyCode) }
         post(Self.sentinelKeyCode)
-        after(Self.timeout(forDeleting: deleteCount)) { [weak self] in
+        after(Self.timeout(forDeleting: backspaces)) { [weak self] in
             self?.expire(current)
         }
     }
@@ -159,8 +163,8 @@ final class KeystrokeRewriter {
     private func missingBackspaces(_ current: Pending) -> Int? {
         guard current.verifiesCursor, let expected = current.expectedCursor, !current.resent, !current.detached else { return nil }
         let cursor = current.client.selectedRange().location
-        guard cursor != NSNotFound, cursor > expected, cursor - expected <= current.deleteCount else { return nil }
-        return cursor - expected
+        guard cursor != NSNotFound, cursor - expected == 1 else { return nil }
+        return 1
     }
 
     private func finish(text: String, then: BoundaryKey?, client: IMKTextInput, queued: [QueuedKey]) {
