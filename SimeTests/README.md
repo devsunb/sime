@@ -35,6 +35,10 @@
 - Cmd+A는 전체 선택하지 않고 a를 넣는다. Cmd 키 누름을 함께 보내도 같다.
 - 딥링크(`raycast://extensions/...`)로 명령을 열면 Raycast가 확인 창을 띄우고, 거기서 항상 열기를 고르면 다시 묻지 않는다. 명령은 루트 검색에서 이름을 쳐서 연다.
 
+## 알려진 문제
+
+- 2026-12-22에 `./check` 한 번에서 `MarkerKeyTests.testFlipKeyOnAMarkerKeyIsOff`가 `("80") is not equal to ("-1")`로 실패했고, 바로 다시 돌리니 통과했다. 원인은 찾지 않았다. 다시 실패하면 테스트 프로세스 여러 개가 같은 설정 도메인을 함께 쓰는지부터 본다.
+
 ## 테스트하지 않는 곳
 
 - `SimeInputController.swift`: InputMethodKit과 이벤트 탭에 묶여 있다.
