@@ -280,6 +280,12 @@ sh build.sh   # 검사, Release 빌드, 서명, ~/Library/Input Methods/Sime.app
 xcrun notarytool store-credentials devsunb --apple-id <Apple ID> --team-id <팀 ID>
 ```
 
+GitHub Release는 `gh`의 활성 계정으로 올린다. 활성 계정이 `devsunb`가 아니면 이 명령에만 그 계정의 토큰을 준다. 공증을 기다리느라 십여 분 걸릴 수 있다.
+
+```bash
+GH_TOKEN="$(gh auth token --user devsunb)" sh scripts/release.sh <버전>
+```
+
 tap 저장소는 이 저장소 옆 폴더(`../homebrew-tap`)에서 찾고, 다른 곳이면 `SIME_TAP_DIR`로 정한다. `SIME_RELEASE_PUBLISH=0`이면 빌드, 서명, 공증까지만 하고 `build/release`에 결과를 남긴다.
 
 ## 만든 배경
