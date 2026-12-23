@@ -447,6 +447,42 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(space(), .pass)
     }
 
+    func testSlashAfterHangulJudgesRest() {
+        for (before, typed, delete, insert) in [("복사", "/qnxdusjgrl", 10, "붙여넣기 "), ("x (복사", "/qnxdusjgrl", 10, "붙여넣기 "),
+                                                ("복사", "/qnxdusjgrl/dkssud,", 18, "붙여넣기/안녕, ")] {
+            _ = session.handle(.reset)
+            type(typed)
+            session.documentTail = before + typed
+            XCTAssertEqual(space(), .rewrite(delete: delete, insert: insert, then: nil), before + typed)
+        }
+        for (before, typed) in [("", "/dl"), ("x ", "/dl"), ("~/문서", "/dl"), ("src", "/dl"), ("복사", "/git"), ("복사", "/dl/git")] {
+            _ = session.handle(.reset)
+            type(typed)
+            session.documentTail = before + typed
+            XCTAssertEqual(space(), .pass, before + typed)
+        }
+    }
+
+    func testSlashAfterHangulPreviewsFlipsAndCountsAsAuto() {
+        var choices: [String] = []
+        session.recordChoice = { choices.append("\($0) \($1) \($2)") }
+        type("/dkssud")
+        XCTAssertEqual(session.preview(tail: "복사/dkssu"), "/안녕")
+        XCTAssertEqual(session.preview(tail: "복사/dkssud"), "/안녕")
+        XCTAssertNil(session.preview(tail: "~/문서/dkssud"))
+        session.documentTail = "복사/dkssud"
+        XCTAssertEqual(space(), .rewrite(delete: 6, insert: "안녕 ", then: nil))
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 3, insert: "dkssud ", then: nil))
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 7, insert: "안녕 ", then: nil))
+        type("x")
+        XCTAssertEqual(choices, ["/dkssud /안녕 false"])
+        session.detector.lists.learned = ["/dkssud": ["/dkssud": 1]]
+        _ = session.handle(.reset)
+        type("/dkssud")
+        session.documentTail = "복사/dkssud"
+        XCTAssertEqual(space(), .pass)
+    }
+
     func testFlipAndBackspaceAfterParenthesis() {
         type("ask")
         XCTAssertEqual(paren("("), .pass)

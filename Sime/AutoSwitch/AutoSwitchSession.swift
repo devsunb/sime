@@ -159,8 +159,10 @@ final class AutoSwitchSession {
                 break
             }
         }
-        let parsed = ParsedToken(tail.map { Self.inserted(token, tail: $0) } ?? token)
-        let verdict = detector.verdict(core: parsed.core)
+        let shown = tail.map { Self.inserted(token, tail: $0) } ?? token
+        let parsed = ParsedToken(shown)
+        let full = tail.map { $0.hasSuffix(shown) ? $0 : $0 + String(shown.suffix(1)) }
+        let verdict = detector.verdict(core: parsed.core, followsHangul: Self.followsHangul(shown, tail: full))
         return verdict.language == .korean ? verdict.render(parsed) : nil
     }
 
@@ -321,6 +323,7 @@ final class AutoSwitchSession {
         let parsed = ParsedToken(typed)
         let mergedOrder = front.isEmpty ? nil : self.mergedOrder(front: front, parsed: parsed)
 
+        let auto = detector.verdict(core: parsed.core, followsHangul: Self.followsHangul(typed, tail: tail))
         var verdict: TokenVerdict
         var flipIndex: Int?
         if case .flip = boundary {
@@ -329,13 +332,13 @@ final class AutoSwitchSession {
             verdict = first
             flipIndex = 0
         } else if cycle {
-            verdict = detector.next(after: holdsEnglish ? .english : detector.verdict(core: parsed.core), core: parsed.core)
+            verdict = detector.next(after: holdsEnglish ? .english : auto, core: parsed.core)
         } else {
-            verdict = holdsEnglish || insideEdit ? .english : detector.verdict(core: parsed.core)
+            verdict = holdsEnglish || insideEdit ? .english : auto
         }
 
         let counted = !holdsEnglish && !insideEdit && front.isEmpty
-        let origin = counted ? Origin.typed(detector.verdict(core: parsed.core).text(core: parsed.core)) : .uncounted
+        let origin = counted ? Origin.typed(auto.text(core: parsed.core)) : .uncounted
         let word = Committed(token: parsed, verdict: verdict, suffix: boundary.suffix, flipIndex: flipIndex,
                              order: mergedOrder, origin: origin)
         token = ""
@@ -349,6 +352,14 @@ final class AutoSwitchSession {
         }
         if !boundary.suffix.isEmpty { return .rewrite(delete: delete, insert: insert + boundary.suffix, then: nil) }
         return .rewrite(delete: delete, insert: insert, then: boundary.then())
+    }
+
+    static func followsHangul(_ typed: String, tail: String?) -> Bool {
+        guard let tail, !typed.isEmpty, tail.hasSuffix(typed) else { return false }
+        let body = tail.dropLast(typed.count)
+        let word = String(body.reversed().prefix { !$0.isWhitespace && !wordEndCharacters.contains($0) }.reversed())
+        let wordMayBeCut = word.count == body.count && tail.utf16.count >= cursorWordLength
+        return !wordMayBeCut && AutoSwitchDetector.isCompleteHangul(String(word.drop { ParsedToken.opening.contains($0) }))
     }
 
     func frontMerge(tail: String?, cursor: Int?, next: Character?) -> FrontMerge {

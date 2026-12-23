@@ -422,6 +422,18 @@ final class AutoSwitchDetector {
         learnedVerdict(typed) ?? builtinVerdict(core: typed)
     }
 
+    func verdict(core typed: String, followsHangul: Bool) -> TokenVerdict {
+        let usual = verdict(core: typed)
+        guard followsHangul, usual.language == .english, lists.learned[typed] == nil, typed.first == "/" else { return usual }
+        var text = ""
+        for part in typed.dropFirst().split(separator: "/", omittingEmptySubsequences: false).map(String.init) {
+            let inner = verdict(core: part)
+            guard inner.language == .korean else { return usual }
+            text += "/" + inner.text(core: part)
+        }
+        return candidates(core: typed).first { $0.text(core: typed) == text } ?? .korean(text)
+    }
+
     func isFixedByUser(_ typed: String) -> Bool {
         let core = Self.undoShiftRollover(typed)
         let letters = Self.afterPrefix(core)?.1 ?? core
