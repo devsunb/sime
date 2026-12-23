@@ -465,7 +465,9 @@ final class AutoSwitchDetector {
             guard inner.language == .korean else { return .english }
             return .korean(inner.hangul, keep: cut + inner.keep)
         }
-        guard core.allSatisfy({ $0.isASCII && $0.isLetter }) else { return .english }
+        guard core.allSatisfy({ $0.isASCII && $0.isLetter }) else {
+            return hangulBetweenSlashes(typed).map { .korean($0) } ?? .english
+        }
 
         let lower = core.lowercased()
         if lists.userEnglish.contains(core) || lists.userEnglish.contains(lower) { return .english }
@@ -484,6 +486,18 @@ final class AutoSwitchDetector {
         }
         if Self.isConventionalCase(core), lists.english.contains(lower) { return .english }
         return split(core, wholeIsClean: true) ?? .korean(composed.text)
+    }
+
+    private func hangulBetweenSlashes(_ typed: String) -> String? {
+        let parts = typed.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count > 1 else { return nil }
+        var texts: [String] = []
+        for part in parts {
+            let inner = verdict(core: part)
+            guard inner.language == .korean, inner.keep == 0 else { return nil }
+            texts.append(inner.hangul)
+        }
+        return texts.joined(separator: "/")
     }
 
     func candidates(core typed: String) -> [TokenVerdict] {
