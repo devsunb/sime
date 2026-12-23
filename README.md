@@ -257,7 +257,7 @@ cd sime
 sh build.sh   # 검사, Release 빌드, 서명, ~/Library/Input Methods/Sime.app 에 설치
 ```
 
-새 판으로 바꿀 때도 `sh build.sh`만 다시 실행한다. 같은 인증서로 서명하므로 다시 빌드해도 손쉬운 사용 권한이 유지된다. 어느 단계든 실패하면 이미 설치된 Sime는 그대로 남는다. Homebrew로 설치한 Sime와는 서명 인증서가 달라서, 둘 사이를 바꾸면 손쉬운 사용 권한을 다시 켜야 한다.
+새 판으로 바꿀 때도 `sh build.sh`만 다시 실행한다. 같은 인증서로 서명하므로 다시 빌드해도 손쉬운 사용 권한이 유지된다. 어느 단계든 실패하면 이미 설치된 Sime는 그대로 남는다. Homebrew로 설치한 Sime와는 서명 인증서가 달라서, 둘 사이를 바꾸면 손쉬운 사용 권한을 다시 켜야 한다. 릴리스에 쓰는 `Developer ID Application` 인증서가 있으면 `SIME_SIGN_IDENTITY="Developer ID Application" sh build.sh`로 설치해 권한을 유지한다.
 
 ### 검사
 
@@ -271,6 +271,8 @@ sh build.sh   # 검사, Release 빌드, 서명, ~/Library/Input Methods/Sime.app
 `./check --full`은 빈 DerivedData에서 빌드해 같은 검사를 한다.
 
 ### 릴리스
+
+`./check`는 입력기 컨트롤러와 화면 표시를 시험하지 않으므로, 화면에 보이는 변경은 직접 빌드한 판을 설치해 눈으로 확인한 뒤 릴리스한다.
 
 릴리스는 `scripts/release.sh <버전>`으로 한다. universal 빌드, `Developer ID Application` 인증서로 서명, 공증, GitHub Release 업로드, tap 저장소(`devsunb/homebrew-tap`)의 cask 갱신까지 한 번에 한다.
 
