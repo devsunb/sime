@@ -35,6 +35,8 @@
 - Cmd+A는 전체 선택하지 않고 a를 넣는다. Cmd 키 누름을 함께 보내도 같다.
 - 딥링크(`raycast://extensions/...`)로 명령을 열면 Raycast가 확인 창을 띄우고, 거기서 항상 열기를 고르면 다시 묻지 않는다. 명령은 루트 검색에서 이름을 쳐서 연다.
 
+보안 입력 안내는 창 없는 명령에서 `EnableSecureEventInput()`을 불러 15초쯤 켜 두고, 아무 앱의 입력 칸에서 글자를 쳐 확인한다. 이때 macOS가 알려 주는 PID는 켠 프로세스가 아니라 맨 앞 앱이라(macOS 27.3), PID에 의존하는 조건은 이 방법으로 시험되지 않는다.
+
 ## 테스트하지 않는 곳
 
 - `SimeInputController.swift`: InputMethodKit과 이벤트 탭에 묶여 있다.
