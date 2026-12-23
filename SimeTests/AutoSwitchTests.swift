@@ -442,9 +442,21 @@ final class AutoSwitchSessionTests: XCTestCase {
 
     func testSlashDoesNotEndWord() {
         type("rhks/dud")
-        XCTAssertEqual(space(), .pass)
-        type("~/dl/fd")
-        XCTAssertEqual(space(), .pass)
+        XCTAssertEqual(session.token, "rhks/dud")
+        XCTAssertEqual(space(), .rewrite(delete: 8, insert: "관/영 ", then: nil))
+    }
+
+    func testSlashWordConvertsOnlyWhenEveryPartIsHangul() {
+        for (keys, delete, insert) in [("qhrtk/qnxdusjgrl", 16, "복사/붙여넣기 "), ("gks/dud,", 8, "한/영, "),
+                                       ("dkssud/gks/dud", 14, "안녕/한/영 ")] {
+            type(keys)
+            XCTAssertEqual(space(), .rewrite(delete: delete, insert: insert, then: nil), keys)
+        }
+        for keys in ["~/dl/fd", "~/dl/rk", "./dl/rk", "../dl", "/dl/rk", "dl/", "dl//rk", "gks/git", "src/dl", "createTask/updateTask",
+                     "https://dl/rk", "gks/dud.md"] {
+            type(keys)
+            XCTAssertEqual(space(), .pass, keys)
+        }
     }
 
     func testSlashAfterHangulJudgesRest() {
@@ -611,7 +623,7 @@ final class AutoSwitchSessionTests: XCTestCase {
 
     func testRecordsEveryKindOfResult() {
         for (keys, flips, result) in [("ask", 1, "a나"), ("rm", 1, "rm"), ("HTTPdycjd", 2, "쏘쎼요청"),
-                                      ("gks/dud", 1, "한/영"), ("gks/dud", 2, "gks/영"), ("rm,", 0, "")] {
+                                      ("gks/dud", 1, "gks/dud"), ("gks/dud", 2, "gks/영"), ("rm,", 0, "")] {
             let records = recordChoices {
                 type(keys)
                 _ = space()
@@ -749,13 +761,15 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(space(), .rewrite(delete: 8, insert: "두벌식 ", then: nil))
         type("@dkssud")
         XCTAssertEqual(space(), .rewrite(delete: 6, insert: "안녕 ", then: nil))
-        for word in ["~/dl", "./dl", "-rf", "$dl", "x=dl", "gks/dud"] {
+        for word in ["~/dl", "./dl", "-rf", "$dl", "x=dl"] {
             type(word)
             XCTAssertEqual(space(), .pass, word)
         }
-        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 8, insert: "한/영 ", then: nil))
-        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 4, insert: "gks/영 ", then: nil))
-        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 2, insert: "dud ", then: nil))
+        type("gks/dud")
+        XCTAssertEqual(space(), .rewrite(delete: 7, insert: "한/영 ", then: nil))
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 4, insert: "gks/dud ", then: nil))
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 4, insert: "영 ", then: nil))
+        XCTAssertEqual(session.handle(.flip), .rewrite(delete: 6, insert: "한/영 ", then: nil))
         type("gks/dud")
         XCTAssertEqual(session.handle(.flip), .rewrite(delete: 7, insert: "한/영", then: nil))
         _ = session.handle(.reset)
