@@ -268,6 +268,7 @@ final class KeystrokeRewriter {
 
 enum HeldSecureInput {
     static let releaseDelayAfterAppSwitch: TimeInterval = 0.3
+    static let noticeDuration: TimeInterval = 3
 
     static func frontPIDWhenEnabled() -> pid_t? {
         guard IsSecureEventInputEnabled(),
@@ -281,8 +282,24 @@ enum HeldSecureInput {
         return frontWhenEnabled != front
     }
 
-    static func notice(appName: String?) -> String {
-        "\(appName ?? "다른 앱")에서 켜진 보안 입력이 남아 영문으로 둡니다"
+    static func needsNotice(leftOver: Bool, focusedSubrole: String?) -> Bool {
+        leftOver || focusedSubrole != kAXSecureTextFieldSubrole
+    }
+
+    static func notice(leftOverFrom appName: String?) -> String {
+        guard let appName else { return "보안 입력이 켜져 있어 영문으로 둡니다" }
+        return "\(appName)에서 켜진 보안 입력이 남아 영문으로 둡니다"
+    }
+
+    static func focusedSubrole(pid: pid_t) -> String? {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.3)
+        var focused: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
+              let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else { return nil }
+        var subrole: CFTypeRef?
+        AXUIElementCopyAttributeValue(focused as! AXUIElement, kAXSubroleAttribute as CFString, &subrole)
+        return subrole as? String
     }
 }
 
@@ -322,19 +339,10 @@ final class PreviewPanel {
         return panel
     }()
 
-    func show(text: String, client: IMKTextInput, for duration: TimeInterval? = nil) {
+    func show(text: String, client: IMKTextInput?, for duration: TimeInterval? = nil, fallback: NSPoint? = nil) {
         expiry?.cancel()
         expiry = nil
-        var caret = NSRect.zero
-        _ = client.attributes(forCharacterIndex: 0, lineHeightRectangle: &caret)
-        guard caret != .zero else {
-            Log.shared.debug("[Preview] 커서 위치를 받지 못함")
-            hide()
-            return
-        }
-        // Firefox의 Google Docs는 숨은 입력 칸의 자리를 알려 줘, 화면 밖 좌표가 온다
-        guard NSScreen.screens.contains(where: { $0.frame.intersects(caret) }) else {
-            Log.shared.debug("[Preview] 커서 위치가 화면 밖: \(caret)")
+        guard let caret = caret(of: client) ?? fallback.map({ NSRect(origin: $0, size: .zero) }) else {
             hide()
             return
         }
@@ -355,6 +363,21 @@ final class PreviewPanel {
             return
         }
         present(text: text, caret: caret)
+    }
+
+    private func caret(of client: IMKTextInput?) -> NSRect? {
+        var caret = NSRect.zero
+        _ = client?.attributes(forCharacterIndex: 0, lineHeightRectangle: &caret)
+        guard caret != .zero else {
+            Log.shared.debug("[Preview] 커서 위치를 받지 못함")
+            return nil
+        }
+        // Firefox의 Google Docs는 숨은 입력 칸의 자리를 알려 줘, 화면 밖 좌표가 온다
+        guard NSScreen.screens.contains(where: { $0.frame.intersects(caret) }) else {
+            Log.shared.debug("[Preview] 커서 위치가 화면 밖: \(caret)")
+            return nil
+        }
+        return caret
     }
 
     private func present(text: String, caret: NSRect) {

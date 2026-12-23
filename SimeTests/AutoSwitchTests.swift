@@ -1683,9 +1683,16 @@ final class HeldSecureInputTests: XCTestCase {
         XCTAssertFalse(HeldSecureInput.isLeftOver(frontWhenEnabled: 100, front: nil))
     }
 
-    func testNoticeNamesTheApp() {
-        XCTAssertEqual(HeldSecureInput.notice(appName: "Firefox"), "Firefox에서 켜진 보안 입력이 남아 영문으로 둡니다")
-        XCTAssertEqual(HeldSecureInput.notice(appName: nil), "다른 앱에서 켜진 보안 입력이 남아 영문으로 둡니다")
+    func testNoticeIsSkippedOnlyInAPasswordField() {
+        XCTAssertFalse(HeldSecureInput.needsNotice(leftOver: false, focusedSubrole: "AXSecureTextField"))
+        XCTAssertTrue(HeldSecureInput.needsNotice(leftOver: false, focusedSubrole: nil))
+        XCTAssertTrue(HeldSecureInput.needsNotice(leftOver: false, focusedSubrole: "AXStandardWindow"))
+        XCTAssertTrue(HeldSecureInput.needsNotice(leftOver: true, focusedSubrole: "AXSecureTextField"))
+    }
+
+    func testNoticeNamesTheAppOnlyWhenKnown() {
+        XCTAssertEqual(HeldSecureInput.notice(leftOverFrom: "Firefox"), "Firefox에서 켜진 보안 입력이 남아 영문으로 둡니다")
+        XCTAssertEqual(HeldSecureInput.notice(leftOverFrom: nil), "보안 입력이 켜져 있어 영문으로 둡니다")
     }
 }
 

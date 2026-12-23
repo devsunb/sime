@@ -18,7 +18,10 @@ open class SimeInputController: IMKInputController {
     private static var typeaheadToken: Int32 = 0
     private static var typeahead = Typeahead()
     private static var dropRegistered = false
-    private static var loggedSecureInputPID: pid_t?
+    private static var loggedSecureInput: String?
+    private static var secureInputCheck: DispatchWorkItem?
+    private static var secureInputCheckedAt = Date.distantPast
+    private static let secureNoticePanel = PreviewPanel()
 
     static let dropNotification = "dev.sunb.inputmethod.sime.drop"
     static let holdNotification = "dev.sunb.inputmethod.sime.hold"
@@ -267,7 +270,7 @@ open class SimeInputController: IMKInputController {
         hangul.start(OptHandler.shared.keyboardTag)
         if isAutoSwitch {
             configureAutoSwitch(sender)
-            checkSecureInputAfterActivation(sender)
+            Self.checkSecureInputAfterActivation(sender as? IMKTextInput)
         }
     }
 
@@ -463,29 +466,36 @@ open class SimeInputController: IMKInputController {
         previewPanel.hide()
     }
 
-    private func checkSecureInputAfterActivation(_ sender: Any!) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + HeldSecureInput.releaseDelayAfterAppSwitch) { [weak self] in
-            guard let self, self.isAutoSwitch, SimeInputController.activeController === self else { return }
-            self.showHeldSecureInput(sender)
-        }
+    private static func checkSecureInputAfterActivation(_ client: IMKTextInput?) {
+        secureInputCheck?.cancel()
+        let item = DispatchWorkItem { showHeldSecureInput(client) }
+        secureInputCheck = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + HeldSecureInput.releaseDelayAfterAppSwitch, execute: item)
     }
 
-    @discardableResult
-    private func showHeldSecureInput(_ sender: Any!) -> Bool {
-        let pid = HeldSecureInput.frontPIDWhenEnabled()
+    private static func showHeldSecureInput(_ client: IMKTextInput?) {
+        guard let pid = HeldSecureInput.frontPIDWhenEnabled() else {
+            loggedSecureInput = nil
+            secureNoticePanel.hide()
+            return
+        }
+        secureInputCheckedAt = Date()
         let front = NSWorkspace.shared.frontmostApplication
-        guard let pid, HeldSecureInput.isLeftOver(frontWhenEnabled: pid, front: front?.processIdentifier) else {
-            Self.loggedSecureInputPID = nil
-            return false
-        }
         let app = NSRunningApplication(processIdentifier: pid)
-        if Self.loggedSecureInputPID != pid {
-            Self.loggedSecureInputPID = pid
-            Log.shared.info("[AutoSwitch] 보안 입력이 남아 바꾸지 않음 since=\(app?.bundleIdentifier ?? "pid \(pid)") front=\(front?.bundleIdentifier ?? "nil")")
+        let leftOver = HeldSecureInput.isLeftOver(frontWhenEnabled: pid, front: front?.processIdentifier)
+        let subrole = front.flatMap { HeldSecureInput.focusedSubrole(pid: $0.processIdentifier) }
+        let needsNotice = HeldSecureInput.needsNotice(leftOver: leftOver, focusedSubrole: subrole)
+        let state = "since=\(app?.bundleIdentifier ?? "pid \(pid)") front=\(front?.bundleIdentifier ?? "nil") subrole=\(subrole ?? "nil") notice=\(needsNotice)"
+        if loggedSecureInput != state {
+            loggedSecureInput = state
+            Log.shared.info("[AutoSwitch] 보안 입력 중이라 바꾸지 않음 \(state)")
         }
-        guard let client = sender as? IMKTextInput else { return false }
-        previewPanel.show(text: HeldSecureInput.notice(appName: app?.localizedName), client: client, for: 3)
-        return true
+        guard needsNotice else {
+            secureNoticePanel.hide()
+            return
+        }
+        secureNoticePanel.show(text: HeldSecureInput.notice(leftOverFrom: leftOver ? app?.localizedName : nil), client: client,
+                               for: HeldSecureInput.noticeDuration, fallback: NSEvent.mouseLocation)
     }
 
     private func handleAutoSwitch(_ event: NSEvent, _ sender: Any!) -> Bool {
@@ -507,9 +517,10 @@ open class SimeInputController: IMKInputController {
             return true
         }
         if IsSecureEventInputEnabled() {
-            noteClear("secure")
-            autoSwitch.reset()
-            if event.type != .keyDown || !showHeldSecureInput(sender) { previewPanel.hide() }
+            resetAutoSwitch("secure")
+            if event.type == .keyDown, Date().timeIntervalSince(Self.secureInputCheckedAt) > HeldSecureInput.noticeDuration {
+                Self.showHeldSecureInput(sender as? IMKTextInput)
+            }
             return false
         }
         guard event.type == .keyDown else {
