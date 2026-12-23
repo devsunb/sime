@@ -1674,6 +1674,21 @@ final class ShellOriginTests: XCTestCase {
     }
 }
 
+final class HeldSecureInputTests: XCTestCase {
+    func testLeftOverOnlyWhenAnotherAppIsInFront() {
+        XCTAssertTrue(HeldSecureInput.isLeftOver(frontWhenEnabled: 100, front: 200))
+        XCTAssertFalse(HeldSecureInput.isLeftOver(frontWhenEnabled: 100, front: 100))
+        XCTAssertFalse(HeldSecureInput.isLeftOver(frontWhenEnabled: nil, front: 200))
+        XCTAssertFalse(HeldSecureInput.isLeftOver(frontWhenEnabled: 0, front: 200))
+        XCTAssertFalse(HeldSecureInput.isLeftOver(frontWhenEnabled: 100, front: nil))
+    }
+
+    func testNoticeNamesTheApp() {
+        XCTAssertEqual(HeldSecureInput.notice(appName: "Firefox"), "Firefox에서 켜진 보안 입력이 남아 영문으로 둡니다")
+        XCTAssertEqual(HeldSecureInput.notice(appName: nil), "다른 앱에서 켜진 보안 입력이 남아 영문으로 둡니다")
+    }
+}
+
 final class MarkerKeyTests: XCTestCase {
     func testSyncAndSentinelKeysDiffer() {
         XCTAssertNotEqual(KeystrokeRewriter.syncKeyCode, KeystrokeRewriter.sentinelKeyCode)
