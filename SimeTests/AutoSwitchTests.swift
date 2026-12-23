@@ -1696,13 +1696,13 @@ final class MarkerKeyTests: XCTestCase {
 
     func testFlipKeyOnAMarkerKeyIsOff() {
         let settings = OptHandler.shared
-        let defaults = UserDefaults(suiteName: OptHandler.testSuiteName)!
-        defer { defaults.removeObject(forKey: "flipKey") }
+        let register = { (code: Int) in UserDefaults.standard.register(defaults: [OptHandler.Keys.flipKey: code]) }
+        defer { register(80) }
         for marker in [KeystrokeRewriter.syncKeyCode, KeystrokeRewriter.sentinelKeyCode] {
-            defaults.set(Int(marker), forKey: "flipKey")
+            register(Int(marker))
             XCTAssertEqual(settings.flipKeyCode, -1)
         }
-        defaults.set(80, forKey: "flipKey")
+        register(80)
         XCTAssertEqual(settings.flipKeyCode, 80)
     }
 }
