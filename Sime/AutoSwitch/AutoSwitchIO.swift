@@ -266,11 +266,32 @@ final class KeystrokeRewriter {
     }
 }
 
+enum HeldSecureInput {
+    static let releaseDelayAfterAppSwitch: TimeInterval = 0.3
+
+    static func frontPIDWhenEnabled() -> pid_t? {
+        guard IsSecureEventInputEnabled(),
+              let session = CGSessionCopyCurrentDictionary() as? [String: Any],
+              let pid = session["kCGSSessionSecureInputPID"] as? Int else { return nil }
+        return pid_t(exactly: pid)
+    }
+
+    static func isLeftOver(frontWhenEnabled: pid_t?, front: pid_t?) -> Bool {
+        guard let frontWhenEnabled, let front, frontWhenEnabled > 0 else { return false }
+        return frontWhenEnabled != front
+    }
+
+    static func notice(appName: String?) -> String {
+        "\(appName ?? "다른 앱")에서 켜진 보안 입력이 남아 영문으로 둡니다"
+    }
+}
+
 final class PreviewPanel {
     private let padding = NSSize(width: 6, height: 3)
     // 편집기의 drop 알림이 키보다 늦게 와서, 명령 키에서 미리보기가 잠깐 떴다 사라지지 않게 기다린다
     static let appearDelay: TimeInterval = 0.1
     private var pending: DispatchWorkItem?
+    private var expiry: DispatchWorkItem?
 
     private lazy var label: NSTextField = {
         let label = NSTextField(labelWithString: "")
@@ -301,7 +322,9 @@ final class PreviewPanel {
         return panel
     }()
 
-    func show(text: String, client: IMKTextInput) {
+    func show(text: String, client: IMKTextInput, for duration: TimeInterval? = nil) {
+        expiry?.cancel()
+        expiry = nil
         var caret = NSRect.zero
         _ = client.attributes(forCharacterIndex: 0, lineHeightRectangle: &caret)
         guard caret != .zero else {
@@ -317,6 +340,11 @@ final class PreviewPanel {
         }
         pending?.cancel()
         pending = nil
+        if let duration {
+            let item = DispatchWorkItem { [weak self] in self?.hide() }
+            expiry = item
+            DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: item)
+        }
         guard panel.isVisible else {
             let item = DispatchWorkItem { [weak self] in
                 self?.pending = nil
@@ -342,6 +370,8 @@ final class PreviewPanel {
     func hide() {
         pending?.cancel()
         pending = nil
+        expiry?.cancel()
+        expiry = nil
         guard panel.isVisible else { return }
         panel.orderOut(nil)
     }
