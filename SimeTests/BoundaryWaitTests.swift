@@ -65,6 +65,18 @@ final class BoundaryWaitTests: XCTestCase {
         XCTAssertTrue(waiter.holdsTapBoundary)
     }
 
+    func testTapHoldsRepeatedMoveKeyUntilRewriteEnds() {
+        busy = true
+        holdEnterFromTap()
+        waiter.syncArrived(sender: nil)
+        advance(BoundaryWaiter.interval * 5)
+        XCTAssertTrue(finished.isEmpty)
+        busy = false
+        advance(BoundaryWaiter.interval)
+        XCTAssertEqual(finished.count, 1)
+        XCTAssertFalse(waiter.holdsTapBoundary)
+    }
+
     func testTapBoundaryPostsSyncAndJudgesWhenSyncArrives() {
         _ = waiter.tapKey(letter)
         holdEnterFromTap()
