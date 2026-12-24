@@ -467,6 +467,11 @@ final class AutoSwitchDetector {
     private func builtinVerdict(core typed: String) -> TokenVerdict {
         guard !typed.isEmpty else { return .english }
         let core = Self.undoShiftRollover(typed)
+        if let (cut, rest) = Self.afterShortcutModifiers(typed) {
+            guard !Self.shortcutModifiers.contains(rest.lowercased()) else { return .english }
+            let inner = verdict(core: rest)
+            return inner.language == .korean ? .korean(inner.hangul, keep: cut + inner.keep) : .english
+        }
         if let (cut, suffix, kind) = Self.afterPrefix(core), kind != .other {
             if kind == .identifier {
                 guard isParticles(suffix), let particle = composer.compose(suffix), particle.clean else { return .english }
@@ -527,7 +532,7 @@ final class AutoSwitchDetector {
         var afterName: [TokenVerdict] = []
         var segmentsFirst = true
         if let (cut, suffix, kind) = Self.afterPrefix(core) {
-            segmentsFirst = kind == .other
+            segmentsFirst = kind == .other && Self.afterShortcutModifiers(typed) == nil
             for item in candidates(core: suffix) where item.language == .korean {
                 afterName.append(.korean(item.hangul, keep: cut + item.keep))
             }
@@ -602,6 +607,18 @@ final class AutoSwitchDetector {
     }
 
     static let autoPrefixSymbols: Set<Character> = ["+", "@", "#", "*", "&", "%", "^", "!", "?"]
+
+    static let shortcutModifiers: Set<String> = [
+        "opt", "option", "alt", "cmd", "command", "ctrl", "control", "shift", "fn", "meta", "super", "hyper", "win",
+    ]
+
+    static func afterShortcutModifiers(_ core: String) -> (Int, String)? {
+        guard let plus = core.lastIndex(of: "+") else { return nil }
+        let rest = String(core[core.index(after: plus)...])
+        let modifiers = core[..<plus].split(separator: "+", omittingEmptySubsequences: false)
+        guard !rest.isEmpty, modifiers.allSatisfy({ shortcutModifiers.contains($0.lowercased()) }) else { return nil }
+        return (core.count - rest.count, rest)
+    }
 
     enum PrefixKind {
         case numeric
