@@ -67,6 +67,29 @@ final class AutoSwitchDetectorTests: XCTestCase {
         XCTAssertEqual(verdict("don't"), .english)
     }
 
+    func testHangulAfterShortcutModifiers() {
+        func converted(_ keys: String) -> String { verdict(keys).text(core: keys) }
+        let expected = [
+            "Opt+dhlsWhr": "Opt+왼쪽", "Cmd+dhfmsWhr": "Cmd+오른쪽", "opt+dkssud": "opt+안녕",
+            "Cmd+Shift+dhlsWhr": "Cmd+Shift+왼쪽", "Opt+gks/dud": "Opt+한/영",
+            "Cmd+Cfmf": "Cmd+C를", "Cmd+Rfmf": "Cmd+R를", "Cmd+F19fmf": "Cmd+F19를", "Cmd+Tabdmfh": "Cmd+Tab으로",
+        ]
+        for (keys, text) in expected { XCTAssertEqual(converted(keys), text) }
+        let names = ["Left", "Right", "Up", "Down", "Tab", "Enter", "Return", "Space", "Esc", "Escape", "Del", "Delete",
+                     "Backspace", "Home", "End", "PageUp", "PageDown", "PgUp", "PgDn", "Insert", "Ins", "Plus", "Minus",
+                     "Comma", "Period", "Slash", "Click", "Drag", "Scroll", "Wheel", "F5",
+                     "Opt", "Option", "Alt", "Command", "Ctrl", "Control", "Shift", "Fn", "Meta", "Super", "Hyper", "Win"]
+        for name in names + names.map({ $0.lowercased() }) + "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz".map(String.init) {
+            XCTAssertEqual(verdict("Cmd+" + name), .english, name)
+        }
+        for word in ["x+dl", "foo+dkssud", "Opt+", "Cmd++", "+Opt+", "Cmd+rk+sk"] {
+            XCTAssertEqual(verdict(word), .english, word)
+        }
+        let order = detector.flipOrder(core: "Opt+dhlsWhr").map { $0.text(core: "Opt+dhlsWhr") }
+        XCTAssertEqual(Array(order.prefix(2)), ["Opt+왼쪽", "Opt+dhlsWhr"])
+        XCTAssertEqual(detector.flipOrder(core: "Cmd+ask").first?.text(core: "Cmd+ask"), "Cmd+a나")
+    }
+
     func testJamoExpressionsStayEnglishButFlip() {
         let expected = [
             "zzz": "ㅋㅋㅋ", "zzzzzzzzzzzzzzzzzzzz": "ㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋ",

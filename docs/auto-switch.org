@@ -60,6 +60,8 @@
 - 영어 뒤에 붙여 친 조사는 조사만 바꾼다. 세 개까지 이어 붙여도 나눈다(=githubdp= -> github에, =Emacsdpaks= -> Emacs에만).
 - 글자와 숫자로 된 이름 뒤에는 조사만 바꾼다(=F19rk= -> F19가, =md5sum=과 =k8s=는 그대로).
 - 숫자나 기호(=+ @ # * & % ^ ! ?=) 뒤에 붙여 친 글자는 뒤만 판정한다(=1dmf= -> 1을, =2~3dlf= -> 2~3일, =+enqjftlr= -> +두벌식).
+- 단축키 글에서 수정키 이름과 =+= 뒤에 붙여 친 글자는 뒤만 판정한다(=Opt+dhlsWhr= -> Opt+왼쪽, =Cmd+Shift+Cfmf= -> Cmd+Shift+C를).
+  - 수정키 이름은 Opt, Option, Alt, Cmd, Command, Ctrl, Control, Shift, Fn, Meta, Super, Hyper, Win이고 대소문자를 가리지 않는다. 다른 단어 뒤의 =+= (=x+dl=)는 영문으로 둔다.
 - 경로와 옵션(=~/dl=, =-rf=), =$= 뒤, 글자 사이에 기호가 낀 꼴(=x=dl=)은 영문으로 둔다. 바꾸기 키로는 덩이마다 바꾼다.
 - =/=로 이은 조각이 모두 한글로 읽히면 한글로 바꾼다(=qhrtk/qnxdusjgrl= -> 복사/붙여넣기, =gks/dud= -> 한/영). 하나라도 영문이거나 비었으면(=gks/git=, =~/dl=, =/dl=) 통째로 영문이다.
   - 두 글자에서 다섯 글자의 대문자 약어는 그대로 두고, 한글 조각이 함께 있으면 나머지를 바꾼다(=tkantlf/VPN= -> 사무실/VPN, =tkantlf/VPNdmf= -> 사무실/VPN을). 여섯 글자부터는 =LICENSE=, =README= 같은 파일 이름이 많아 영문으로 본다.
