@@ -459,15 +459,29 @@ final class AutoSwitchSessionTests: XCTestCase {
         }
     }
 
+    func testSlashWordKeepsShortAcronymBesideHangul() {
+        for (keys, delete, insert) in [("tkantlf/VPN", 11, "사무실/VPN "), ("VPN/tkantlf", 11, "VPN/사무실 "),
+                                       ("tkantlf/VPNdmf", 14, "사무실/VPN을 "), ("tkantlf/EU", 10, "사무실/EU ")] {
+            type(keys)
+            let kept = keys.commonPrefix(with: insert).count
+            XCTAssertEqual(space(), .rewrite(delete: delete - kept, insert: String(insert.dropFirst(kept)), then: nil), keys)
+        }
+        for keys in ["EU/US", "API/VPN", "tkantlf/V", "tkantlf/vpn", "go/LICENSE", "~/tkantlf/VPN", "/tkantlf/VPN"] {
+            type(keys)
+            XCTAssertEqual(space(), .pass, keys)
+        }
+    }
+
     func testSlashAfterHangulJudgesRest() {
         for (before, typed, delete, insert) in [("복사", "/qnxdusjgrl", 10, "붙여넣기 "), ("x (복사", "/qnxdusjgrl", 10, "붙여넣기 "),
-                                                ("복사", "/qnxdusjgrl/dkssud,", 18, "붙여넣기/안녕, ")] {
+                                                ("복사", "/qnxdusjgrl/dkssud,", 18, "붙여넣기/안녕, "),
+                                                ("복사", "/VPN/dkssud", 6, "안녕 ")] {
             _ = session.handle(.reset)
             type(typed)
             session.documentTail = before + typed
             XCTAssertEqual(space(), .rewrite(delete: delete, insert: insert, then: nil), before + typed)
         }
-        for (before, typed) in [("", "/dl"), ("x ", "/dl"), ("~/문서", "/dl"), ("src", "/dl"), ("복사", "/git"), ("복사", "/dl/git")] {
+        for (before, typed) in [("", "/dl"), ("x ", "/dl"), ("~/문서", "/dl"), ("src", "/dl"), ("복사", "/git"), ("복사", "/VPN"), ("복사", "/dl/git")] {
             _ = session.handle(.reset)
             type(typed)
             session.documentTail = before + typed

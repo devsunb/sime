@@ -395,6 +395,10 @@ final class AutoSwitchDetector {
         keys.count >= 3 && keys == keys.uppercased()
     }
 
+    static func isShortAcronym(_ keys: String) -> Bool {
+        (2...5).contains(keys.count) && keys.allSatisfy { $0.isASCII && $0.isUppercase }
+    }
+
     static func undoShiftRollover(_ keys: String) -> String {
         if isAcronym(keys) { return keys }
         var chars = Array(keys)
@@ -426,11 +430,18 @@ final class AutoSwitchDetector {
         let usual = verdict(core: typed)
         guard followsHangul, usual.language == .english, lists.learned[typed] == nil, typed.first == "/" else { return usual }
         var text = ""
+        var hasHangul = false
         for part in typed.dropFirst().split(separator: "/", omittingEmptySubsequences: false).map(String.init) {
+            if Self.isShortAcronym(part) {
+                text += "/" + part
+                continue
+            }
             let inner = verdict(core: part)
             guard inner.language == .korean else { return usual }
+            hasHangul = true
             text += "/" + inner.text(core: part)
         }
+        guard hasHangul else { return usual }
         return candidates(core: typed).first { $0.text(core: typed) == text } ?? .korean(text)
     }
 
@@ -492,12 +503,18 @@ final class AutoSwitchDetector {
         let parts = typed.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
         guard parts.count > 1 else { return nil }
         var texts: [String] = []
+        var hasHangul = false
         for part in parts {
+            if Self.isShortAcronym(part) {
+                texts.append(part)
+                continue
+            }
             let inner = verdict(core: part)
-            guard inner.language == .korean, inner.keep == 0 else { return nil }
-            texts.append(inner.hangul)
+            guard inner.language == .korean, inner.keep == 0 || Self.isShortAcronym(String(part.prefix(inner.keep))) else { return nil }
+            hasHangul = true
+            texts.append(inner.text(core: part))
         }
-        return texts.joined(separator: "/")
+        return hasHangul ? texts.joined(separator: "/") : nil
     }
 
     func candidates(core typed: String) -> [TokenVerdict] {
