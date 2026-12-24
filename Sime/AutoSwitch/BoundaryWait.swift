@@ -54,7 +54,7 @@ final class BoundaryWaiter {
     }
 
     // Finder의 휴지통 비우기 확인 창과 화면 공유 앱은 입력기를 켜지만 표시 키를 돌려주지 않아, 붙잡으면 syncLimit를 다 기다린다
-    var holdsTapBoundary: Bool { clientDelivers && typedSinceSync > 0 }
+    var holdsTapBoundary: Bool { rewriting() || (clientDelivers && typedSinceSync > 0) }
 
     func queue(_ key: KeystrokeRewriter.QueuedKey) {
         wait?.fromApp.append(key)
