@@ -117,7 +117,7 @@ final class AutoSwitchSession {
     private var last: Committed?
     private var lastShiftedCharacterTime: TimeInterval?
     var shiftSpaceFlips = true
-    var recordChoice: ((_ keys: String, _ text: String, _ flipped: Bool) -> Void)?
+    var recordChoice: ((WordChoice) -> Void)?
     var documentTail: String?
     private var tail: String?
     var documentCursor: Int?
@@ -292,8 +292,8 @@ final class AutoSwitchSession {
         guard !core.isEmpty, !detector.isFixedByUser(core) else { return }
         let text = word.verdict.text(core: core)
         switch word.origin {
-        case let .typed(first): recordChoice?(core, text, text != first)
-        case let .found(first): if text != first { recordChoice?(core, text, true) }
+        case let .typed(first): recordChoice?(WordChoice(keys: core, first: first, text: text))
+        case let .found(first): if text != first { recordChoice?(WordChoice(keys: core, first: first, text: text, foundInDocument: true)) }
         case .uncounted: break
         }
     }

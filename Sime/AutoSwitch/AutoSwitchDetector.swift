@@ -161,7 +161,26 @@ enum StrictDubeol {
 
 typealias TypedKeys = String
 typealias ResultText = String
-typealias LearnedWords = [TypedKeys: [ResultText: Int]]
+typealias LearnedWords = [TypedKeys: ResultText]
+
+struct WordChoice: Equatable {
+    let keys: TypedKeys
+    let first: ResultText
+    let text: ResultText
+    var foundInDocument = false
+}
+
+struct WordLearning: Equatable {
+    var learned: ResultText?
+    var flippedOnce: ResultText?
+
+    func after(first: ResultText, text: ResultText) -> WordLearning {
+        if text == first { return WordLearning(learned: learned) }
+        if learned == first { return WordLearning(flippedOnce: text) }
+        if flippedOnce == text { return WordLearning(learned: text) }
+        return WordLearning(learned: learned, flippedOnce: text)
+    }
+}
 
 struct AutoSwitchLists {
     var english: Set<String>
@@ -203,6 +222,8 @@ final class UserWordFiles {
     private(set) var korean: Set<String> = []
     private(set) var koreanPrefixes: Set<String> = []
     private(set) var learned: LearnedWords = [:]
+    private var flippedOnce: [TypedKeys: ResultText] = [:]
+    private var lastChoices: [TypedKeys: (choice: WordChoice, before: WordLearning)] = [:]
     private var stamps: [String: Date] = [:]
     private var lastCheck = Date.distantPast
     var checkInterval: TimeInterval = 1
@@ -230,43 +251,57 @@ final class UserWordFiles {
         let koreanLines = read("korean.txt")
         korean = koreanLines.filter { !$0.hasSuffix("*") }
         koreanPrefixes = Set(koreanLines.filter { $0.hasSuffix("*") && $0.count > 1 }.map { String($0.dropLast()) })
-        learned = readLearned()
+        let reread = readLearned()
+        if reread != learned { lastChoices = [:] }
+        learned = reread
         Log.shared.info("[Words] english=\(english.count) korean=\(korean.count) prefixes=\(koreanPrefixes.count) learned=\(learned.count) from \(directory.path)")
         return true
     }
 
-    static let learnedHeader = "# 고친 단어의 결과별 횟수. 가장 많은 결과로 바꾼다. 줄을 지우면 잊는다.\n# 형식: 키열 결과 횟수 [결과 횟수 ...]\n"
+    static let learnedHeader = "# 같은 결과로 연달아 두 번 고친 단어. 그 결과로 바꾼다. 줄을 지우면 잊는다.\n# 형식: 키열 결과\n"
+    static let countedHeader = "# 고친 단어의 결과별 횟수. 가장 많은 결과로 바꾼다. 줄을 지우면 잊는다.\n# 형식: 키열 결과 횟수 [결과 횟수 ...]\n"
 
     private var learnedURL: URL { directory.appendingPathComponent("learned.txt").resolvingSymlinksInPath() }
 
+    enum LearnedChange { case learned, forgotten }
+
     @discardableResult
-    func record(_ keys: String, as text: String, flipped: Bool) -> Bool {
-        guard flipped || learned[keys] != nil else { return false }
-        guard !keys.isEmpty, keys.allSatisfy(\.isASCII), !(keys + text).contains(where: \.isWhitespace) else { return false }
+    func record(_ choice: WordChoice) -> LearnedChange? {
+        let keys = choice.keys
+        guard !keys.isEmpty, keys.allSatisfy(\.isASCII), !(keys + choice.text).contains(where: \.isWhitespace) else { return nil }
+        let current = WordLearning(learned: learned[keys], flippedOnce: flippedOnce[keys])
+        var before = current
+        var first = choice.first
+        if choice.foundInDocument, let last = lastChoices[keys], last.choice.text == choice.first {
+            before = last.before
+            first = last.choice.first
+        }
+        let after = before.after(first: first, text: choice.text)
+        if after.learned != current.learned {
+            guard writeLearned(keys, after.learned) else { return nil }
+        }
+        flippedOnce[keys] = after.flippedOnce
+        let canBeUndone = before != WordLearning() || after != WordLearning()
+        lastChoices[keys] = canBeUndone ? (WordChoice(keys: keys, first: first, text: choice.text), before) : nil
+        guard after.learned != current.learned else { return nil }
+        return after.learned == nil ? .forgotten : .learned
+    }
+
+    private func writeLearned(_ keys: String, _ text: String?) -> Bool {
         let url = learnedURL
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let exists = FileManager.default.fileExists(atPath: url.path)
-            let content = exists ? try String(contentsOf: url, encoding: .utf8) : Self.learnedHeader
-            var words = Self.parseLearned(content).words
-            let forgottenByUser = words[keys] == nil
-            guard flipped || !forgottenByUser else {
-                learned = words
-                return false
-            }
-            words[keys, default: [:]][text, default: 0] += 1
-            let line = Self.learnedLine(keys, words[keys] ?? [:])
+            let content = Self.withoutCounts(exists ? try String(contentsOf: url, encoding: .utf8) : Self.learnedHeader)
             var lines = content.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
             if lines.last == "" { lines.removeLast() }
             let own = lines.indices.filter { Self.learnedFields(lines[$0]).first == keys }
-            if let first = own.first {
-                lines[first] = line
-                for index in own.dropFirst().reversed() { lines.remove(at: index) }
-            } else {
-                lines.append(line)
-            }
-            try (lines.joined(separator: "\n") + "\n").write(to: url, atomically: true, encoding: .utf8)
-            learned = words
+            let at = own.first ?? lines.endIndex
+            for index in own.reversed() { lines.remove(at: index) }
+            if let text { lines.insert("\(keys) \(text)", at: at) }
+            let written = lines.map { $0 + "\n" }.joined()
+            try written.write(to: url, atomically: true, encoding: .utf8)
+            learned = Self.parseLearned(written).words
             stamps["learned.txt"] = try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
         } catch {
             Log.shared.error("[Words] \(url.path) 쓰기 실패: \(error.localizedDescription)")
@@ -275,13 +310,34 @@ final class UserWordFiles {
         return true
     }
 
-    private static func learnedLine(_ keys: String, _ counts: [String: Int]) -> String {
-        let results = counts.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
-        return ([keys] + results.flatMap { [$0.key, String($0.value)] }).joined(separator: " ")
+    private static func withoutCounts(_ content: String) -> String {
+        guard content.hasPrefix(countedHeader) else { return content }
+        let lines = content.dropFirst(countedHeader.count).split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        return learnedHeader + lines.map { line in
+            let fields = learnedFields(String(line))
+            guard fields.count > 2, let text = mostCounted(fields) else { return String(line) }
+            return "\(fields[0]) \(text)"
+        }.joined(separator: "\n")
     }
 
     private static func learnedFields(_ line: String) -> [String] {
         Array(line.split(whereSeparator: \.isWhitespace).map(String.init).prefix { $0 != "#" })
+    }
+
+    private static func counts(_ fields: [String]) -> [String: Int]? {
+        guard fields.count > 2, fields.count % 2 == 1 else { return nil }
+        var counts: [String: Int] = [:]
+        for at in stride(from: 1, to: fields.count, by: 2) {
+            guard let count = Int(fields[at + 1]), (1...1_000_000_000).contains(count) else { return nil }
+            counts[fields[at], default: 0] += count
+        }
+        return counts
+    }
+
+    private static func mostCounted(_ fields: [String]) -> String? {
+        guard let counts = counts(fields), let most = counts.values.max() else { return nil }
+        let best = counts.filter { $0.value == most }
+        return best.count == 1 ? best.first?.key : nil
     }
 
     static func parseLearned(_ content: String) -> (words: LearnedWords, badLines: [Int]) {
@@ -291,22 +347,14 @@ final class UserWordFiles {
         for (index, line) in content.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).enumerated() {
             let fields = learnedFields(String(line))
             guard let keys = fields.first else { continue }
-            var counts: [String: Int] = [:]
-            let isKeysOnlyFormat = fields.count == 1
-            if isKeysOnlyFormat, let whole = composer.compose(AutoSwitchDetector.undoShiftRollover(keys)) {
-                counts[whole.text] = 1
-            } else if fields.count > 1, fields.count % 2 == 1 {
-                for at in stride(from: 1, to: fields.count, by: 2) {
-                    guard let count = Int(fields[at + 1]), (1...1_000_000_000).contains(count) else {
-                        counts = [:]
-                        break
-                    }
-                    counts[fields[at], default: 0] += count
-                }
+            switch fields.count {
+            case 1:
+                if let whole = composer.compose(AutoSwitchDetector.undoShiftRollover(keys)) { words[keys] = whole.text } else { badLines.append(index + 1) }
+            case 2:
+                words[keys] = fields[1]
+            default:
+                if counts(fields) == nil { badLines.append(index + 1) } else if let text = mostCounted(fields) { words[keys] = text }
             }
-            if counts.isEmpty { badLines.append(index + 1) }
-            words[keys, default: [:]].merge(counts, uniquingKeysWith: +)
-            if words[keys]?.isEmpty == true { words[keys] = nil }
         }
         return (words, badLines)
     }
@@ -454,14 +502,9 @@ final class AutoSwitchDetector {
     }
 
     private func learnedVerdict(_ typed: String) -> TokenVerdict? {
-        guard let counts = lists.learned[typed], !isFixedByUser(typed) else { return nil }
+        guard let text = lists.learned[typed], !isFixedByUser(typed) else { return nil }
         let builtin = builtinVerdict(core: typed)
-        var best = builtin
-        for item in [builtin] + ownCandidates(core: typed)
-        where counts[item.text(core: typed), default: 0] > counts[best.text(core: typed), default: 0] {
-            best = item
-        }
-        return best
+        return ([builtin] + ownCandidates(core: typed)).first { $0.text(core: typed) == text } ?? builtin
     }
 
     private func builtinVerdict(core typed: String) -> TokenVerdict {
