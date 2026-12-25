@@ -443,9 +443,9 @@ open class SimeInputController: IMKInputController {
         let client = sender as? IMKTextInput
         UserWordFiles.shared.refresh(force: true)
         autoSwitch.detector.lists = AutoSwitchLists.current()
-        autoSwitch.recordChoice = { [weak self] keys, text, flipped in
-            guard UserWordFiles.shared.record(keys, as: text, flipped: flipped) else { return }
-            if flipped { Log.shared.info("[Stats] learn") }
+        autoSwitch.recordChoice = { [weak self] choice in
+            guard let change = UserWordFiles.shared.record(choice) else { return }
+            Log.shared.info(change == .learned ? "[Stats] learn" : "[Stats] forget")
             self?.autoSwitch.detector.lists = AutoSwitchLists.current()
         }
         autoSwitch.reset()

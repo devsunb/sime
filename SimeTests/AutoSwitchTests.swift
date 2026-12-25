@@ -514,7 +514,7 @@ final class AutoSwitchSessionTests: XCTestCase {
 
     func testSlashAfterHangulPreviewsFlipsAndCountsAsAuto() {
         var choices: [String] = []
-        session.recordChoice = { choices.append("\($0) \($1) \($2)") }
+        session.recordChoice = { choices.append("\($0.keys) \($0.text) \($0.text != $0.first)") }
         type("/dkssud")
         XCTAssertEqual(session.preview(tail: "복사/dkssu"), "/안녕")
         XCTAssertEqual(session.preview(tail: "복사/dkssud"), "/안녕")
@@ -525,7 +525,7 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(session.handle(.flip), .rewrite(delete: 7, insert: "안녕 ", then: nil))
         type("x")
         XCTAssertEqual(choices, ["/dkssud /안녕 false"])
-        session.detector.lists.learned = ["/dkssud": ["/dkssud": 1]]
+        session.detector.lists.learned = ["/dkssud": "/dkssud"]
         _ = session.handle(.reset)
         type("/dkssud")
         session.documentTail = "복사/dkssud"
@@ -640,7 +640,7 @@ final class AutoSwitchSessionTests: XCTestCase {
 
     private func recordChoices(_ body: () -> Void) -> [String] {
         var records: [String] = []
-        session.recordChoice = { records.append("\($0) \($1)\($2 ? " flipped" : "")") }
+        session.recordChoice = { records.append("\($0.keys) \($0.text)\($0.text != $0.first ? " flipped" : "")") }
         body()
         session.recordChoice = nil
         session.reset()
@@ -649,7 +649,7 @@ final class AutoSwitchSessionTests: XCTestCase {
 
     func testRecordsFlippedResultWhenMovingOn() {
         var records: [String] = []
-        session.recordChoice = { records.append("\($0) \($1) \($2)") }
+        session.recordChoice = { records.append("\($0.keys) \($0.text) \($0.text != $0.first)") }
         type("gownaus")
         _ = space()
         XCTAssertEqual(session.handle(.flip), .rewrite(delete: 6, insert: "해주면 ", then: nil))
@@ -919,41 +919,90 @@ final class AutoSwitchSessionTests: XCTestCase {
         try body(UserWordFiles(directory: dir), url)
     }
 
-    func testRecordCountsResultsOfFlippedWords() throws {
+    private func choice(_ keys: String, _ first: String, _ text: String, found: Bool = false) -> WordChoice {
+        WordChoice(keys: keys, first: first, text: text, foundInDocument: found)
+    }
+
+    func testLearnsAfterTwoFlipsInARowAndForgetsAfterOne() throws {
         try withLearnedFile(nil) { files, url in
-            XCTAssertFalse(files.record("rm", as: "그", flipped: false), "고친 적 없는 단어는 적지 않는다")
-            XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
-            XCTAssertTrue(files.record("rm", as: "rm", flipped: true))
-            XCTAssertTrue(files.record("rm", as: "그", flipped: false))
-            XCTAssertTrue(files.record("rm", as: "그", flipped: false))
-            XCTAssertTrue(files.record("#dkssud", as: "#안녕", flipped: true))
+            XCTAssertNil(files.record(choice("rm", "그", "rm")))
+            XCTAssertNil(files.record(choice("rm", "그", "그")), "고치지 않고 넘어가면 다시 센다")
+            XCTAssertNil(files.record(choice("rm", "그", "rm")))
+            XCTAssertFalse(FileManager.default.fileExists(atPath: url.path), "한 번 고친 단어는 파일에 적지 않는다")
+            XCTAssertEqual(files.record(choice("rm", "그", "rm")), .learned)
+            XCTAssertNil(files.record(choice("#dkssud", "#dkssud", "#안녕")))
+            XCTAssertEqual(files.record(choice("#dkssud", "#dkssud", "#안녕")), .learned)
             XCTAssertFalse(files.refresh(now: Date().addingTimeInterval(2)), "자기가 적은 것은 다시 읽지 않는다")
-            let text = try String(contentsOf: url, encoding: .utf8)
-            XCTAssertEqual(text, UserWordFiles.learnedHeader + "rm 그 2 rm 1\n#dkssud #안녕 1\n")
+            XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), UserWordFiles.learnedHeader + "rm rm\n#dkssud #안녕\n")
             files.refresh(force: true)
-            XCTAssertEqual(files.learned, ["rm": ["그": 2, "rm": 1], "#dkssud": ["#안녕": 1]])
+            XCTAssertEqual(files.learned, ["rm": "rm", "#dkssud": "#안녕"])
+
+            XCTAssertNil(files.record(choice("rm", "rm", "rm")))
+            XCTAssertEqual(files.record(choice("rm", "rm", "그")), .forgotten)
+            XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), UserWordFiles.learnedHeader + "#dkssud #안녕\n")
+            XCTAssertNil(files.record(choice("rm", "그", "rm")), "잊은 뒤에도 두 번 고쳐야 배운다")
         }
     }
 
-    func testRecordKeepsOtherLinesAndReadsOldFormat() throws {
-        try withLearnedFile("# 메모\ngownaus\nrm 그 x\n\nrm rm 1\ngo go 2 # 셸\ngo 해 1") { files, url in
-            XCTAssertEqual(files.learned, ["gownaus": ["해주면": 1], "rm": ["rm": 1], "go": ["go": 2, "해": 1]])
-            XCTAssertTrue(files.record("go", as: "go", flipped: false))
-            XCTAssertTrue(files.record("gownaus", as: "gown면", flipped: true))
+    func testDifferentResultsDoNotAddUp() throws {
+        try withLearnedFile(nil) { files, _ in
+            XCTAssertNil(files.record(choice("ask", "ask", "a나")))
+            XCTAssertNil(files.record(choice("ask", "ask", "ㅁ나")))
+            XCTAssertEqual(files.record(choice("ask", "ask", "ㅁ나")), .learned)
+            XCTAssertEqual(files.learned, ["ask": "ㅁ나"])
+        }
+    }
+
+    func testFlippingAWordAlreadyLeftReplacesItsRecord() throws {
+        try withLearnedFile(nil) { files, _ in
+            XCTAssertNil(files.record(choice("rm", "그", "rm")))
+            XCTAssertNil(files.record(choice("rm", "그", "그")))
+            XCTAssertNil(files.record(choice("dl", "이", "이")))
+            XCTAssertEqual(files.record(choice("rm", "그", "rm", found: true)), .learned)
+            XCTAssertEqual(files.record(choice("rm", "rm", "그", found: true)), .forgotten)
+            XCTAssertNil(files.record(choice("rm", "그", "rm")), "되돌린 고침은 세지 않는다")
+        }
+    }
+
+    func testEnterThenFlipCountsAsFlip() throws {
+        try withLearnedFile(nil) { files, _ in
+            var changes: [UserWordFiles.LearnedChange] = []
+            session.recordChoice = { if let change = files.record($0) { changes.append(change) } }
+            for _ in 0..<2 {
+                type("rm")
+                _ = session.handle(.enter([]))
+                session.documentTail = "그"
+                XCTAssertEqual(session.handle(.flip), .rewrite(delete: 1, insert: "rm", then: nil))
+                _ = session.handle(.enter([]))
+            }
+            XCTAssertEqual(changes, [.learned])
+            XCTAssertEqual(files.learned, ["rm": "rm"])
+        }
+    }
+
+    func testReadsCountedFormatAndRewritesItWhenLearning() throws {
+        let counted = UserWordFiles.countedHeader + "gownaus\nrm 그 x\n\nrm rm 1\ngo go 2 해 1\ndl 이 1 dl 1\n"
+        try withLearnedFile(counted) { files, url in
+            XCTAssertEqual(files.learned, ["gownaus": "해주면", "rm": "rm", "go": "go"], "횟수가 같으면 배우지 않은 것으로 본다")
+            XCTAssertEqual(files.record(choice("rm", "rm", "그")), .forgotten)
             XCTAssertEqual(try String(contentsOf: url, encoding: .utf8),
-                           "# 메모\ngownaus gown면 1 해주면 1\nrm 그 x\n\nrm rm 1\ngo go 3 해 1\n")
+                           UserWordFiles.learnedHeader + "gownaus\n\ngo go\ndl 이 1 dl 1\n")
         }
         XCTAssertEqual(UserWordFiles.parseLearned("a\r\nrm 그 x\r\n").badLines, [2])
     }
 
     func testRecordDoesNotReviveDeletedLineOrOverwriteUnreadableFile() throws {
-        try withLearnedFile("rm rm 1\n") { files, url in
-            try "".write(to: url, atomically: true, encoding: .utf8)
-            XCTAssertFalse(files.record("rm", as: "rm", flipped: false))
-            XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), "")
+        try withLearnedFile("# 메모\nrm rm\n") { files, url in
+            XCTAssertNil(files.record(choice("rm", "rm", "rm")))
+            try "# 메모\n".write(to: url, atomically: true, encoding: .utf8)
+            files.refresh(force: true)
+            XCTAssertNil(files.record(choice("rm", "rm", "그", found: true)))
+            XCTAssertEqual(files.learned, [:])
+            XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), "# 메모\n")
             let broken = Data([0xFF, 0xFE, 0xFF])
             try broken.write(to: url)
-            XCTAssertFalse(files.record("rm", as: "rm", flipped: true))
+            XCTAssertNil(files.record(choice("dl", "이", "dl")))
+            XCTAssertNil(files.record(choice("dl", "이", "dl")))
             XCTAssertEqual(try Data(contentsOf: url), broken)
         }
     }
@@ -961,22 +1010,21 @@ final class AutoSwitchSessionTests: XCTestCase {
     func testRecordWritesThroughSymlink() throws {
         try withLearnedFile(nil) { files, url in
             let target = url.deletingLastPathComponent().appendingPathComponent("target.txt")
-            try "rm rm 1\n".write(to: target, atomically: true, encoding: .utf8)
+            try "go go\n".write(to: target, atomically: true, encoding: .utf8)
             try FileManager.default.createSymbolicLink(at: url, withDestinationURL: target)
-            XCTAssertTrue(files.record("rm", as: "rm", flipped: true))
-            XCTAssertEqual(try String(contentsOf: target, encoding: .utf8), "rm rm 2\n")
+            XCTAssertNil(files.record(choice("rm", "그", "rm")))
+            XCTAssertEqual(files.record(choice("rm", "그", "rm")), .learned)
+            XCTAssertEqual(try String(contentsOf: target, encoding: .utf8), "go go\nrm rm\n")
             XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: url.path), target.path)
         }
     }
 
-    func testLearnedCountsDecideVerdict() {
+    func testLearnedResultDecidesVerdict() {
         let detector = session.detector
         func text(_ keys: String) -> String { detector.verdict(core: keys).text(core: keys) }
-        detector.lists.learned = ["rm": ["rm": 1], "ask": ["a나": 2, "ㅁ나": 3], "gownaus": ["해주면": 2, "gown면": 1],
-                                  "gks/dud": ["gks/영": 1], "HTTPdycjd": ["쏘쎼요청": 1], "go": ["go": 2, "해": 2],
-                                  "dl": ["없는결과": 5]]
+        detector.lists.learned = ["rm": "rm", "ask": "ㅁ나", "gownaus": "해주면", "gks/dud": "gks/영",
+                                  "HTTPdycjd": "쏘쎼요청", "dl": "없는결과"]
         XCTAssertEqual(["rm", "ask", "gownaus", "gks/dud", "HTTPdycjd"].map(text), ["rm", "ㅁ나", "해주면", "gks/영", "쏘쎼요청"])
-        XCTAssertEqual(text("go"), "해", "동률이면 기본 판정")
         XCTAssertEqual(text("dl"), "이", "후보에 없는 결과는 쓰지 않는다")
         XCTAssertEqual(text("gownrh"), "gown고", "키열이 같을 때만 쓴다")
         detector.lists.userKorean = ["rm"]
