@@ -16,6 +16,8 @@
 brew install --cask devsunb/tap/sime
 ```
 
+macOS 15 이상이 필요하다.
+
 새 판은 `brew upgrade --cask sime`으로 받는다. 같은 인증서로 서명하므로 손쉬운 사용 권한은 그대로 남는다. 설치하거나 업그레이드하면 실행 중인 Sime를 끝내고, 다음에 입력 소스를 쓸 때 새 판이 뜬다. 직접 빌드해 설치한 Sime가 이미 있으면 brew가 덮어쓰지 않으므로 `--force`를 붙인다. 이때 서명 인증서가 바뀌므로 [손쉬운 사용 권한](#3-손쉬운-사용-권한)을 다시 켠다.
 
 직접 빌드해 설치하는 방법은 [개발](#개발) 절에 있다.
@@ -61,7 +63,7 @@ sh scripts/remove-abc.sh   # 그다음 로그아웃
 
 ## 설정
 
-모든 설정은 터미널의 `defaults` 명령으로 바꾸고, 바꾸면 바로 반영된다.
+모든 설정은 터미널의 `defaults` 명령으로 바꾸고, 바꾸면 바로 반영된다. 첫 단어를 영문으로 두는 설정(`firstWordEnglishApps`, `firstWordEnglishFields`)만 다른 입력 칸이나 앱으로 옮겨 Sime가 다시 켜질 때 반영된다.
 
 ```bash
 defaults read dev.sunb.inputmethod.sime     # 지금 설정 보기
@@ -82,7 +84,7 @@ defaults delete dev.sunb.inputmethod.sime   # 모든 설정을 기본값으로 �
 
 ### 바꾸기 키
 
-바꾸기 키(기본 F19)나 Shift+Space를 누르면 바로 앞 단어를 고친다. 키보드에 F19가 없으면 Karabiner-Elements 같은 리매핑 도구로 다른 키를 F19로 보내거나, 설정(`flipKey`)에 다른 키의 macOS 가상 키 코드를 넣는다(F19는 80).
+바꾸기 키(기본 F19)나 Shift+Space를 누르면 바로 앞 단어를 고친다. 키보드에 F19가 없으면 Karabiner-Elements 같은 리매핑 도구로 다른 키를 F19로 보내거나, 설정(`flipKey`)에 다른 키의 macOS 가상 키 코드를 넣는다(F19는 80). F17과 F20은 Sime가 내부에서 써서 고를 수 없다.
 
 - 영문으로 남은 단어는 한글 후보를 차례로 돈 뒤 친 그대로 돌아온다(`ask` -> a나 -> ㅁ나 -> ask).
 - 한글로 바뀐 단어는 먼저 친 그대로 돌아가고, 그다음 나머지 후보를 돈다.
@@ -217,7 +219,7 @@ defaults write dev.sunb.inputmethod.sime dubeolReorder -int 1   # 순서 보정 
 
 ## 로그와 문제 해결
 
-로그는 `~/Library/Logs/Sime.log`에 쌓인다. ERROR(예상하지 못한 오류)와 INFO(설정 변경, 앱 시작과 종료)는 늘 남고, DEBUG(키 입력, 조합 상태)는 디버그 로그를 켰을 때만 남는다.
+로그는 `~/Library/Logs/Sime.log`에 쌓인다. ERROR(예상하지 못한 오류)와 INFO(설정 변경, Sime 시작과 종료, 한영 자동 모드의 동작)는 늘 남고, DEBUG(키 입력, 조합 상태)는 디버그 로그를 켰을 때만 남는다. INFO에는 친 글이 남지 않지만, 시각과 글자 수, 쓰던 앱의 bundle ID가 남는 줄이 있다. 로그는 이 맥에만 있고 Sime가 밖으로 보내지 않는다.
 
 ```bash
 defaults write dev.sunb.inputmethod.sime debug -bool true    # 디버그 로그 켜기
@@ -225,15 +227,15 @@ defaults write dev.sunb.inputmethod.sime debug -bool false   # 끄기
 tail -f ~/Library/Logs/Sime.log         # 실시간으로 보기
 ```
 
-DEBUG는 친 글자를 그대로 남긴다(`[Automata] preedit`). 진단이 끝나면 끄고, 남기면 안 되는 것을 쳤으면 로그에서 지운다.
+DEBUG는 친 글자(`[Automata] preedit`)와 입력 칸의 커서 앞에 있던 글을 그대로 남긴다. 진단이 끝나면 끄고, 남기면 안 되는 것을 쳤으면 로그에서 지운다.
 
 ```text
-[2026-12-21 01:03:34.553] [INFO] [Config] debug=true
-[2026-12-21 01:03:35.830] [DEBUG] [AutoSwitch] activate client=com.raycast.macos firstWord=true
-[2026-12-21 01:11:48.950] [DEBUG] [Automata] preedit [d] [] []
+[2026-01-01 12:00:00.000] [INFO] [Config] debug=true
+[2026-01-01 12:00:01.000] [DEBUG] [AutoSwitch] activate client=com.raycast.macos firstWord=true
+[2026-01-01 12:00:02.000] [DEBUG] [Automata] preedit [d] [] []
 ```
 
-한영 자동 모드는 친 글 없이 다음 이름만 INFO로 남겨, 얼마나 자주 바꾸고 고치는지 셀 수 있게 한다.
+한영 자동 모드는 친 글 없이 다음 이름을 INFO로 남겨, 얼마나 자주 바꾸고 고치는지 셀 수 있게 한다.
 
 - `[Stats] auto`: 자동으로 바꿨다.
 - `[Stats] flip`: 바꾸기 키나 Shift+Space로 바꿨다.
