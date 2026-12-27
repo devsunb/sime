@@ -12,9 +12,10 @@ SIME_ZSH = Path(__file__).resolve().parents[1] / "Sime" / "sime.zsh"
 ZSH = "/bin/zsh"
 KEY_GAP = 0.03
 SETTLE = 0.6
+DEADLINE = 30
 HOLD = "-p dev.sunb.inputmethod.sime.hold"
 TYPEAHEAD = "dev.sunb.inputmethod.sime.typeahead"
-OSC_HOLD = b"\x1b]52;e;sime-hold\x07"
+SHELL_HOLD = "dev.sunb.inputmethod.sime.shellhold"
 
 
 class SimeZshCase(unittest.TestCase):
@@ -44,7 +45,9 @@ class SimeZshCase(unittest.TestCase):
             os.execve(ZSH, [ZSH, "-i"], env)
         self.pid, self.fd = pid, fd
         self.addCleanup(self.stop)
-        self.drain(1.0)
+        self.wait_until(lambda: b"> " in self.output and not self.canonical())
+        self.assertFalse(self.canonical())
+        self.output = b""
 
     def extra_env(self):
         return {}
@@ -52,10 +55,10 @@ class SimeZshCase(unittest.TestCase):
     def stop(self):
         try:
             os.kill(self.pid, signal.SIGKILL)
-            os.waitpid(self.pid, 0)
         except ProcessLookupError:
             pass
         os.close(self.fd)
+        os.waitpid(self.pid, 0)
 
     def drain(self, seconds):
         end = time.monotonic() + seconds
@@ -69,17 +72,24 @@ class SimeZshCase(unittest.TestCase):
 
     def type(self, keys, settle=SETTLE):
         for key in keys:
+            seen = len(self.output)
             os.write(self.fd, key.encode())
+            self.wait_until(lambda: len(self.output) > seen)
             self.drain(KEY_GAP)
         self.drain(settle)
 
     def lines(self):
         return self.log.read_text().splitlines() if self.log.exists() else []
 
-    def holds(self):
-        lines = self.lines()
-        self.assertTrue(all(line == HOLD for line in lines), lines)
-        return len(lines)
+    def wait_until(self, done):
+        end = time.monotonic() + DEADLINE
+        while not done() and time.monotonic() < end:
+            self.drain(0.05)
+
+    def assert_holds(self, count):
+        self.wait_until(lambda: len(self.lines()) >= count)
+        self.drain(0.2)
+        self.assertEqual(self.lines(), [HOLD] * count)
 
     def canonical(self):
         fd = os.open(self.tty_file.read_text().strip(), os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK)
@@ -92,32 +102,30 @@ class SimeZshCase(unittest.TestCase):
 class SimeZshTest(SimeZshCase):
     def test_letters_outside_quotes_notify(self):
         self.type("rm vkdlf")
-        self.assertEqual(self.holds(), 7)
+        self.assert_holds(7)
 
     def test_letters_inside_quotes_do_not_notify(self):
         self.type('git commit -m "gks dud')
-        self.assertEqual(self.holds(), len("gitcommitm"))
+        self.assert_holds(len("gitcommitm"))
         self.type("\x15echo 'dl")
-        self.assertEqual(self.holds(), len("gitcommitm") + len("echo"))
+        self.assert_holds(len("gitcommitm") + len("echo"))
 
     def test_after_closed_quote_notifies_again(self):
         self.type('echo "a" rm')
-        self.assertEqual(self.holds(), len("echo") + len("rm"))
+        self.assert_holds(len("echo") + len("rm"))
 
     def test_command_start_sends_shell_pid(self):
         self.type("true\r")
+        self.wait_until(lambda: any(TYPEAHEAD in line for line in self.lines()))
         typeahead = [line for line in self.lines() if TYPEAHEAD in line]
         self.assertEqual(typeahead, [f"-s {TYPEAHEAD} {self.pid} -p {TYPEAHEAD}"])
 
-    def test_no_terminal_hold_outside_rex(self):
-        self.type("rm")
-        self.assertNotIn(OSC_HOLD, self.output)
-
     def test_tty_is_canonical_only_while_a_command_runs(self):
         self.assertFalse(self.canonical())
-        self.type("sleep 1\r", settle=0.3)
+        self.type("sleep 3\r", settle=0)
+        self.wait_until(self.canonical)
         self.assertTrue(self.canonical())
-        self.drain(1.2)
+        self.wait_until(lambda: not self.canonical())
         self.assertFalse(self.canonical())
 
 
@@ -125,9 +133,15 @@ class SimeZshInRexTest(SimeZshCase):
     def extra_env(self):
         return {"REX_BLOCK": "block:test"}
 
-    def test_letters_outside_quotes_tell_the_terminal(self):
-        self.type('rm "dl')
-        self.assertEqual(self.output.count(OSC_HOLD), len("rm"))
+    def test_letters_notify_with_the_shell_but_not_the_letter(self):
+        self.type("rm")
+        self.wait_until(lambda: len(self.lines()) >= 2)
+        self.drain(0.2)
+        self.assertEqual(self.lines(), [f"-s {SHELL_HOLD} {self.pid} -p {SHELL_HOLD}"] * 2)
+
+    def test_letters_inside_quotes_do_not_notify(self):
+        self.type("'dl")
+        self.assertEqual(self.lines(), [])
 
 
 if __name__ == "__main__":

@@ -1,14 +1,21 @@
 [[ $OSTYPE == darwin* ]] && (( $+commands[notifyutil] )) || return 0
 
-_sime_command_key() {
-  [[ $LASTWIDGET == *self-insert* && $KEYS == [[:alpha:]] ]] || return 0
+_sime_typing_command() {
+  [[ $LASTWIDGET == *self-insert* && $KEYS == [[:alpha:]] ]] || return 1
   local -a words=(${(z)LBUFFER})
   case ${words[-1]-} in
   \"*\" | \'*\') ;;
-  \"* | \'* | \$\'*) return 0 ;;
+  \"* | \'* | \$\'*) return 1 ;;
   esac
-  notifyutil -p dev.sunb.inputmethod.sime.hold &!
-  [[ -n $REX_BLOCK && -w $TTY ]] && print -rn -- $'\e]52;e;sime-hold\a' >$TTY
+}
+
+_sime_command_key() {
+  _sime_typing_command || return 0
+  if [[ -n $REX_BLOCK ]]; then
+    notifyutil -s dev.sunb.inputmethod.sime.shellhold $$ -p dev.sunb.inputmethod.sime.shellhold &!
+  else
+    notifyutil -p dev.sunb.inputmethod.sime.hold &!
+  fi
 }
 
 _sime_typeahead() {

@@ -15,6 +15,7 @@ open class SimeInputController: IMKInputController {
     private static var activeController: SimeInputController? { activation.current }
     private static var dropToken: Int32 = 0
     private static var holdToken: Int32 = 0
+    private static var shellHoldToken: Int32 = 0
     private static var typeaheadToken: Int32 = 0
     private static var typeahead = Typeahead()
     private static var dropRegistered = false
@@ -25,6 +26,7 @@ open class SimeInputController: IMKInputController {
 
     static let dropNotification = "dev.sunb.inputmethod.sime.drop"
     static let holdNotification = "dev.sunb.inputmethod.sime.hold"
+    static let shellHoldNotification = "dev.sunb.inputmethod.sime.shellhold"
     static let typeaheadNotification = "dev.sunb.inputmethod.sime.typeahead"
 
     private var hangul = Hangul()
@@ -69,16 +71,18 @@ open class SimeInputController: IMKInputController {
         }
         if status != 0 { Log.shared.error("[AutoSwitch] drop notification register failed: \(status)") }
         let holdStatus = notify_register_dispatch(holdNotification, &holdToken, .main) { _ in
-            guard let controller = SimeInputController.activeController else { return }
-            let held = controller.autoSwitch.holdEnglish()
-            controller.previewPanel.hide()
-            Log.shared.debug("[AutoSwitch] hold by notification")
-            if held {
-                let client = controller.client()?.bundleIdentifier() ?? "nil"
-                Log.shared.info("[AutoSwitch] hold by notification chars=\(controller.autoSwitch.token.count) client=\(client)")
-            }
+            SimeInputController.activeController?.holdByNotification()
         }
         if holdStatus != 0 { Log.shared.error("[AutoSwitch] hold notification register failed: \(holdStatus)") }
+        let shellHoldStatus = notify_register_dispatch(shellHoldNotification, &shellHoldToken, .main) { token in
+            var pid: UInt64 = 0
+            guard notify_get_state(token, &pid) == 0, let shell = pid_t(exactly: pid),
+                  let controller = SimeInputController.activeController, let client = controller.client()?.bundleIdentifier(),
+                  typeahead.letterJustTyped(at: ProcessInfo.processInfo.systemUptime),
+                  ShellOrigin.includes(client, in: ShellOrigin.apps(pid: shell)) else { return }
+            controller.holdByNotification()
+        }
+        if shellHoldStatus != 0 { Log.shared.error("[AutoSwitch] shell hold notification register failed: \(shellHoldStatus)") }
         let typeaheadStatus = notify_register_dispatch(typeaheadNotification, &typeaheadToken, .main) { token in
             var pid: UInt64 = 0
             guard notify_get_state(token, &pid) == 0, let shell = pid_t(exactly: pid) else { return }
@@ -91,6 +95,16 @@ open class SimeInputController: IMKInputController {
             Log.shared.debug("[AutoSwitch] typeahead tty=\(tty) apps=\(apps) armed=\(armed)")
         }
         if typeaheadStatus != 0 { Log.shared.error("[AutoSwitch] typeahead notification register failed: \(typeaheadStatus)") }
+    }
+
+    private func holdByNotification() {
+        let held = autoSwitch.holdEnglish()
+        previewPanel.hide()
+        Log.shared.debug("[AutoSwitch] hold by notification")
+        if held {
+            let client = client()?.bundleIdentifier() ?? "nil"
+            Log.shared.info("[AutoSwitch] hold by notification chars=\(autoSwitch.token.count) client=\(client)")
+        }
     }
 
     deinit {

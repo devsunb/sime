@@ -40,10 +40,15 @@ enum ShellOrigin {
     }
 
     static func parent(of pid: pid_t) -> pid_t? {
-        var info = proc_bsdinfo()
-        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
-        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
-        return pid_t(info.pbi_ppid)
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var query = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        guard sysctl(&query, UInt32(query.count), &info, &size, nil, 0) == 0, size > 0 else { return nil }
+        return info.kp_eproc.e_ppid
+    }
+
+    static func includes(_ client: String, in apps: [String]) -> Bool {
+        apps.contains { $0 == client || $0.hasPrefix(client + ".") }
     }
 
     static func bundles(containing path: String) -> [String] {
@@ -66,6 +71,7 @@ enum ShellOrigin {
 struct Typeahead {
     static let window: TimeInterval = 2
     static let enterLead: TimeInterval = 1
+    static let letterWindow: TimeInterval = 0.3
 
     private var armed: (tty: String, client: String, time: TimeInterval)?
     private var lastEnter: (time: TimeInterval, client: String?)?
@@ -92,9 +98,14 @@ struct Typeahead {
     @discardableResult
     mutating func arm(tty: String, apps: [String], at time: TimeInterval) -> Bool {
         guard let lastEnter, let client = lastEnter.client, time >= lastEnter.time, time - lastEnter.time <= Self.enterLead,
-              apps.contains(where: { $0 == client || $0.hasPrefix(client + ".") }) else { return false }
+              ShellOrigin.includes(client, in: apps) else { return false }
         armed = (tty, client, time)
         return true
+    }
+
+    func letterJustTyped(at time: TimeInterval) -> Bool {
+        guard let last = line.last else { return false }
+        return last.character.isLetter && time - last.time <= Self.letterWindow
     }
 
     func tty(client: String?) -> String? {

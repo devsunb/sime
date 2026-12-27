@@ -241,9 +241,8 @@ unset sime_zsh
 
 Emacs evil: 명령 state의 =pre-command-hook=과 insert 진입, 종료에서 drop을, Ex 줄의 =post-self-insert-hook=에서 hold를 보낸다(=notifyutil -p <이름>=).
 
-Emacs의 Rex 터미널(rexel): ghostel 버퍼에서 영문 글자를 칠 때마다 Rex block 메서드(=com.superlogical.terminal.input_mode=)로 그 block이 canonical인지 묻고, 그렇다면 hold를 보낸다.
-Emacs는 포커스된 block을 알아, 미리 치기 알림의 2초 창과 다른 Pane 한계가 없다. 코드는 공개하지 않은 개인 설정에 있다.
-Rex 안의 zsh(=REX_BLOCK= 이 있을 때)는 두기 알림과 함께 터미널에 ghostel의 eval 확장(=ESC ] 52 ; e ; sime-hold BEL=)을 쓴다. rexel이 그것을 받아 Emacs가 도는 기기의 Sime에 hold를 보내므로, 다른 기기의 Rex 서버에 붙은 셸의 프롬프트에서도 명령이 바뀌지 않는다. 그 기기에도 Sime를 설치해 zsh 통합 파일이 있어야 한다.
+두기 알림은 기기 전체에 간다. 프로그램이 보이지 않는 터미널의 zsh에 명령을 치면, 그때 다른 앱에서 치던 단어가 영문으로 남는다.
+Rex 안의 zsh(=REX_BLOCK= 이 있을 때)는 대신 셸 두기 알림(=dev.sunb.inputmethod.sime.shellhold=)에 셸 pid를 실어 보낸다. Sime는 그 셸이 지금 치는 앱의 것이고, 0.3초 안에 글자를 쳤을 때만 받는다. 다른 프로세스도 알림을 읽을 수 있어 친 글자는 싣지 않는다. 그래서 Rex 앱에서 치는 동안 프로그램이 숨은 Rex 터미널에 명령을 치면 가르지 못한다. 다른 기기의 Rex 서버에 붙은 셸은 이 기기의 Sime에 알리지 못하므로 명령이 한글로 바뀔 수 있다.
 
 * 원천과 다시 만드는 법
 - 판정: [[file:../Sime/AutoSwitch/AutoSwitchDetector.swift]]

@@ -1641,6 +1641,27 @@ final class TypeaheadTests: XCTestCase {
         XCTAssertNil(typeahead.tty(client: chat))
     }
 
+    func testShellHoldNeedsALetterJustTyped() {
+        XCTAssertFalse(typeahead.letterJustTyped(at: 100))
+        type("gU", at: 100)
+        XCTAssertTrue(typeahead.letterJustTyped(at: 100.1))
+        XCTAssertFalse(typeahead.letterJustTyped(at: 100.5))
+        type("1", at: 101)
+        XCTAssertFalse(typeahead.letterJustTyped(at: 101.1))
+    }
+
+    func testShellBelongsToAppOrItsHelper() {
+        XCTAssertTrue(ShellOrigin.includes(term, in: [term + ".server"]))
+        XCTAssertTrue(ShellOrigin.includes(term, in: [chat, term]))
+        XCTAssertFalse(ShellOrigin.includes(term, in: [term + "inal"]))
+        XCTAssertFalse(ShellOrigin.includes(term, in: []))
+    }
+
+    func testParentOfARootProcessIsReadable() {
+        XCTAssertEqual(ShellOrigin.parent(of: 1), 0)
+        XCTAssertEqual(ShellOrigin.parent(of: getpid()), getppid())
+    }
+
     func testShellOutsideAnyAppDoesNotArm() {
         enter(at: 100)
         XCTAssertFalse(arm(from: [], at: 100.05))
