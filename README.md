@@ -112,6 +112,7 @@ defaults write dev.sunb.inputmethod.sime preview -int 0           # 미리보기
 defaults write dev.sunb.inputmethod.sime firstWordEnglishApps -array com.raycast.macos  # 첫 단어를 영문으로 둘 앱 (기본 없음)
 defaults write dev.sunb.inputmethod.sime firstWordEnglishFields -array "Search for apps or commands"  # 그 앱에서 첫 단어를 영문으로 둘 입력 칸 이름의 앞부분 (기본 Raycast 루트 검색 칸, 빈 배열이면 모든 칸)
 defaults write dev.sunb.inputmethod.sime inlineCompletionApps -array com.apple.campo  # 첫 Backspace가 자동 완성만 지우는 앱의 bundle ID (기본 앱 서랍 com.apple.campo와 Firefox)
+defaults write dev.sunb.inputmethod.sime lateInsertApps -array com.mitchellh.ghostty  # 표시 키를 다 처리한 뒤에 한글을 넣을 앱의 bundle ID (기본 Ghostty)
 ```
 
 ### 사용자 단어

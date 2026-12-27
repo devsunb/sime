@@ -34,6 +34,7 @@ final class KeystrokeRewriter {
         let generation: Int
         let expectedCursor: Int?
         let verifiesCursor: Bool
+        let insertsAfterSentinel: Bool
         var resent = false
         var sentinelAt: Date?
     }
@@ -49,7 +50,7 @@ final class KeystrokeRewriter {
     }
 
     func start(deleteCount: Int, text: String, then: BoundaryKey?, client: IMKTextInput, queued: [QueuedKey] = [],
-               verifiesCursor: Bool = false) {
+               verifiesCursor: Bool = false, insertsAfterSentinel: Bool = false) {
         guard pending == nil else {
             Log.shared.error("[AutoSwitch] 바꾸는 중에 다른 바꾸기가 들어옴")
             postBoundary(then)
@@ -70,7 +71,7 @@ final class KeystrokeRewriter {
         pending = Pending(deleteCount: deleteCount, remainingBackspaces: backspaces, text: text, then: then, client: client,
                           bundle: client.bundleIdentifier(), queued: queued, generation: current,
                           expectedCursor: cursor == NSNotFound || cursor < deleteCount ? nil : cursor - deleteCount,
-                          verifiesCursor: verifiesCursor)
+                          verifiesCursor: verifiesCursor, insertsAfterSentinel: insertsAfterSentinel)
         for _ in 0..<backspaces { post(Self.backspaceKeyCode) }
         post(Self.sentinelKeyCode)
         after(Self.timeout(forDeleting: backspaces)) { [weak self] in
@@ -105,7 +106,12 @@ final class KeystrokeRewriter {
             guard current.detached else {
                 current.sentinelAt = now()
                 pending = current
-                settle(current.generation)
+                guard current.insertsAfterSentinel else {
+                    settle(current.generation)
+                    return true
+                }
+                let generation = current.generation
+                after(Self.settleStep) { [weak self] in self?.settle(generation) }
                 return true
             }
             pending = nil

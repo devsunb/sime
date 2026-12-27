@@ -1462,6 +1462,22 @@ final class KeystrokeRewriterTests: XCTestCase {
         XCTAssertFalse(rewriter.isBusy)
     }
 
+    func testRewriteInsertsOnlyAfterTheSentinelEventInLateInsertApps() {
+        let (rewriter, posted) = rewriter()
+        let client = FakeClient(bundle: "com.mitchellh.ghostty")
+        rewriter.start(deleteCount: 1, text: "안녕", then: .enter([]), client: client, insertsAfterSentinel: true)
+        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.backspaceKeyCode), client: client), false)
+        let before = posted().count
+        XCTAssertEqual(rewriter.intercept(keyDown(KeystrokeRewriter.sentinelKeyCode), client: client), true)
+        XCTAssertEqual(client.inserted, [])
+        XCTAssertEqual(rewriter.intercept(keyDown(0x00), client: client), true)
+        XCTAssertEqual(posted().count, before)
+        advance(KeystrokeRewriter.settleStep)
+        XCTAssertEqual(client.inserted, ["안녕"])
+        XCTAssertEqual(Array(posted().dropFirst(before)), [KeystrokeRewriter.returnKeyCode, 0x00])
+        XCTAssertFalse(rewriter.isBusy)
+    }
+
     func testRewriteInsertsAtTheSettleLimitWhenTheCursorNeverArrives() {
         let (rewriter, posted) = rewriter()
         let client = FakeClient(bundle: "com.raycast.macos")

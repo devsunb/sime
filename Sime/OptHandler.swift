@@ -27,6 +27,7 @@ final class OptHandler: NSObject {
         static let firstWordEnglishApps = "firstWordEnglishApps"
         static let firstWordEnglishFields = "firstWordEnglishFields"
         static let inlineCompletionApps = "inlineCompletionApps"
+        static let lateInsertApps = "lateInsertApps"
     }
 
     private let defaults: UserDefaults
@@ -68,7 +69,8 @@ final class OptHandler: NSObject {
             Keys.flipKey: 0x50,
             Keys.shiftSpaceFlip: 1,
             Keys.firstWordEnglishFields: ["Search for apps or commands"],
-            Keys.inlineCompletionApps: ["com.apple.campo", "org.mozilla.firefox", "org.mozilla.firefoxdeveloperedition", "org.mozilla.nightly"]
+            Keys.inlineCompletionApps: ["com.apple.campo", "org.mozilla.firefox", "org.mozilla.firefoxdeveloperedition", "org.mozilla.nightly"],
+            Keys.lateInsertApps: ["com.mitchellh.ghostty"]
         ])
     }
 
@@ -123,6 +125,10 @@ final class OptHandler: NSObject {
 
     var inlineCompletionApps: [String] {
         defaults.stringArray(forKey: Keys.inlineCompletionApps) ?? []
+    }
+
+    var lateInsertApps: [String] {
+        defaults.stringArray(forKey: Keys.lateInsertApps) ?? []
     }
 
     override func observeValue(
