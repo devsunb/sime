@@ -239,6 +239,12 @@ DEBUG는 친 글자를 그대로 남긴다(`[Automata] preedit`). 진단이 끝�
 - `[Stats] flip-none`: 바꾸기 키를 눌렀지만 바꿀 것이 없었다.
 - `[Stats] flip-missing`: 바꾸기 키가 앞 단어를 입력 칸의 글에서 찾지 못했다.
 - `[Stats] trim`: 친 키가 입력 칸의 글에 없다고 보고 버렸다.
+- `[Stats] keep reason=<이유>`: 단어를 영문으로 두었다. 이유는 `english`(영문으로 판정), `notification`(두기 알림), `typeahead`(미리 친 명령), `first-word`(명령 앱의 첫 단어), `inside-edit`(고치던 단어의 가운데)이다.
+
+치던 단어에 두기 알림이 오거나 판정하기 전에 단어를 버리면 `[AutoSwitch] hold by notification`, `drop discarded`, `reset discarded` 줄에 글자 수를 남긴다. 단어가 바뀌지 않았으면 그 시각의 이 줄들부터 본다.
+
+학습 기록은 다음 이름으로 남긴다.
+
 - `[Stats] learn`, `forget`: 고친 단어를 `learned.txt`에 적었다, 배운 결과를 고쳐 그 줄을 지웠다.
 
 그 밖의 이름(`resend-delete`, `settle-timeout`, `late-sentinel` 등)은 지우고 다시 쓰는 과정을 진단하는 데 쓰고, [docs/auto-switch.org](docs/auto-switch.org)에 설명이 있다. 날짜별로 세려면 다음 명령을 쓴다.

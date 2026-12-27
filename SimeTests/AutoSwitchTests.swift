@@ -348,7 +348,7 @@ final class AutoSwitchSessionTests: XCTestCase {
         session.documentTail = "오늘 dkssudgktp"
         session.documentCursor = 13
         session.documentNext = "d"
-        XCTAssertEqual(session.handle(.move(0x7C, [])), .pass)
+        XCTAssertEqual(session.stat(after: session.handle(.move(0x7C, []))), "keep reason=inside-edit")
         XCTAssertEqual(session.editStart, 3)
     }
 
@@ -576,7 +576,26 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertEqual(session.stat(after: session.handle(.flip)), "flip")
         XCTAssertEqual(session.stat(after: session.handle(.flip)), "flip")
         type("ls")
-        XCTAssertNil(session.stat(after: space(at: 14)))
+        XCTAssertEqual(session.stat(after: space(at: 14)), "keep reason=english")
+        XCTAssertNil(session.stat(after: space(at: 15)))
+    }
+
+    func testStatTellsWhyWordStaysEnglish() {
+        type("gks")
+        XCTAssertTrue(session.holdEnglish())
+        XCTAssertFalse(session.holdEnglish(.typeahead))
+        XCTAssertEqual(session.stat(after: space()), "keep reason=notification")
+        XCTAssertFalse(session.holdEnglish())
+        type("gks")
+        session.holdEnglish(.typeahead)
+        XCTAssertEqual(session.stat(after: space()), "keep reason=typeahead")
+        _ = session.handle(.reset)
+        session.holdsFirstWord = true
+        type("dl")
+        session.holdIfFirstWord(cursor: 1)
+        XCTAssertEqual(session.stat(after: space()), "keep reason=first-word")
+        type("gks")
+        XCTAssertEqual(session.stat(after: space()), "auto")
     }
 
     func testShiftSpaceCyclesThroughParticleSplit() {

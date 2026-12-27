@@ -111,9 +111,18 @@ final class AutoSwitchSession {
     let detector: AutoSwitchDetector
 
     private(set) var token = "" {
-        didSet { if token.isEmpty { holdsEnglish = false } }
+        didSet { if token.isEmpty { holdReason = nil } }
     }
-    private(set) var holdsEnglish = false
+
+    enum HoldReason: String {
+        case notification
+        case typeahead
+        case firstWord = "first-word"
+    }
+
+    private(set) var holdReason: HoldReason?
+    var holdsEnglish: Bool { holdReason != nil }
+    private var keepReason: String?
     private var last: Committed?
     private var lastShiftedCharacterTime: TimeInterval?
     var shiftSpaceFlips = true
@@ -167,8 +176,11 @@ final class AutoSwitchSession {
     }
 
     // 앱의 알림이 키보다 늦게 오므로 단어가 끝난 뒤 온 알림은 다음 단어에 걸지 않는다
-    func holdEnglish() {
-        if !token.isEmpty { holdsEnglish = true }
+    @discardableResult
+    func holdEnglish(_ reason: HoldReason = .notification) -> Bool {
+        guard !token.isEmpty, !holdsEnglish else { return false }
+        holdReason = reason
+        return true
     }
 
     var holdsFirstWord = false
@@ -181,7 +193,7 @@ final class AutoSwitchSession {
             let labels = fieldLabels()
             guard labels.contains(where: { label in firstWordFields.contains { label.hasPrefix($0) } }) else { return }
         }
-        holdsEnglish = true
+        holdReason = .firstWord
     }
 
     func reset() {
@@ -195,7 +207,7 @@ final class AutoSwitchSession {
     private(set) var blockedRewrite = false
 
     func stat(after action: SessionAction) -> String? {
-        guard case .rewrite = action else { return nil }
+        guard case .rewrite = action else { return keepReason.map { "keep reason=\($0)" } }
         return lastKeyFlips ? "flip" : "auto"
     }
 
@@ -210,6 +222,7 @@ final class AutoSwitchSession {
 
     private func route(_ key: SessionKey, documentCaughtUp: Bool) -> SessionAction {
         lastKeyFlips = key == .flip
+        keepReason = nil
         tail = documentCaughtUp ? documentTail : nil
         documentTail = nil
         cursor = documentCursor
@@ -335,6 +348,7 @@ final class AutoSwitchSession {
             verdict = detector.next(after: holdsEnglish ? .english : auto, core: parsed.core)
         } else {
             verdict = holdsEnglish || insideEdit ? .english : auto
+            if verdict.language == .english { keepReason = holdReason?.rawValue ?? (insideEdit ? "inside-edit" : "english") }
         }
 
         let counted = !holdsEnglish && !insideEdit && front.isEmpty

@@ -70,9 +70,13 @@ open class SimeInputController: IMKInputController {
         if status != 0 { Log.shared.error("[AutoSwitch] drop notification register failed: \(status)") }
         let holdStatus = notify_register_dispatch(holdNotification, &holdToken, .main) { _ in
             guard let controller = SimeInputController.activeController else { return }
-            controller.autoSwitch.holdEnglish()
+            let held = controller.autoSwitch.holdEnglish()
             controller.previewPanel.hide()
             Log.shared.debug("[AutoSwitch] hold by notification")
+            if held {
+                let client = controller.client()?.bundleIdentifier() ?? "nil"
+                Log.shared.info("[AutoSwitch] hold by notification chars=\(controller.autoSwitch.token.count) client=\(client)")
+            }
         }
         if holdStatus != 0 { Log.shared.error("[AutoSwitch] hold notification register failed: \(holdStatus)") }
         let typeaheadStatus = notify_register_dispatch(typeaheadNotification, &typeaheadToken, .main) { token in
@@ -456,11 +460,17 @@ open class SimeInputController: IMKInputController {
         Log.shared.debug("[AutoSwitch] activate client=\(bundle ?? "nil") firstWord=\(autoSwitch.holdsFirstWord)")
     }
 
+    private func logDiscarded(_ reason: String) {
+        guard !autoSwitch.token.isEmpty else { return }
+        Log.shared.info("[AutoSwitch] reset discarded chars=\(autoSwitch.token.count) reason=\(reason)")
+    }
+
     private func noteClear(_ reason: String) {
         lastClear = (reason, Date(), 0)
     }
 
     private func resetAutoSwitch(_ reason: String) {
+        logDiscarded(reason)
         noteClear(reason)
         autoSwitch.reset()
         previewPanel.hide()
@@ -596,6 +606,7 @@ open class SimeInputController: IMKInputController {
     }
 
     private func handleSessionKey(_ key: SessionKey, _ sender: Any?, documentCaughtUp: Bool = true) -> SessionAction {
+        if key == .reset { logDiscarded("reset") }
         let action = autoSwitch.handle(key, documentCaughtUp: documentCaughtUp)
         Self.typeahead.note(key, client: (sender as? IMKTextInput)?.bundleIdentifier(), at: ProcessInfo.processInfo.systemUptime)
         return action
@@ -656,7 +667,7 @@ open class SimeInputController: IMKInputController {
 
     private func holdTypeahead(_ sender: Any?) {
         guard !autoSwitch.token.isEmpty, !autoSwitch.holdsEnglish, typeaheadHolds(sender) else { return }
-        autoSwitch.holdEnglish()
+        autoSwitch.holdEnglish(.typeahead)
         Log.shared.debug("[AutoSwitch] hold by typeahead")
     }
 
