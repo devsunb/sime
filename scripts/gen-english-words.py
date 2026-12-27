@@ -30,11 +30,11 @@ your""".split()
 TECH_WORDS = """sh rm sys fmt fn cmd dir doc env cur sig tid sid pid cls src dst tmp cfg ctx req res err msg buf len
 str int ptr ref obj arg args param util lib bin etc var usr opt dev api cli url uri sdk ssh git npm pnpm nix brew tsx
 jsx css html json yaml toml md txt pdf png svg sql db ui ux id ids io os ok vim nvim emacs tmux zsh bash fish kanata
-espanso todo wip nit pr prs ci cd""".split()
+espanso todo wip nit pr prs ci cd ant div dot gmake gofmt gpg qmake qml shfmt""".split()
 
 KEPT_KOREAN_COLLISIONS = {'rm', 'to', 'so', 'go', 'god', 'dir', 'cmd', 'cls', 'did', 'cp', 'du', 'gh', 'sh', 'dd', 'cc', 'fd'}
 
-PUBLIC_COMMAND_DIRS = ['/bin', '/sbin', '/usr/bin', '/usr/sbin', '/opt/homebrew/bin']
+PUBLIC_COMMAND_DIRS = ['/bin', '/sbin', '/usr/bin', '/usr/sbin']
 
 PARTICLES = """은 는 이 가 을 를 에 의 로 으로 와 과 도 만 에서 에게 한테 까지 부터 보다 처럼 이나 나 랑 이랑 이라 라
 이다 입니다 이에요 예요 이고 고 인데 이야 야 이면 면 으로는 로는 에는 에서는 에도 에서도 으로도 로도 뿐 까지는 부터는
@@ -192,7 +192,7 @@ def main():
     ap.add_argument('--zsh', action='store_true',
                     help='대화형 zsh의 alias와 함수 이름도 모은다. 개인 이름이 목록에 들어가므로 공개 목록에는 쓰지 않는다')
     ap.add_argument('--command-dir', action='append', default=None,
-                    help='명령 이름을 모을 폴더. 여러 번 줄 수 있다. 주지 않으면 시스템과 Homebrew의 bin 폴더를 본다')
+                    help='명령 이름을 모을 폴더. 여러 번 줄 수 있다. 주지 않으면 시스템의 bin 폴더만 본다. 설치한 도구의 이름이 들어가는 폴더는 공개 목록에 쓰지 않는다')
     args = ap.parse_args()
 
     core = core_words(args.haneul_dir)
@@ -260,8 +260,7 @@ def main():
         '// scripts/gen-english-words.py가 만든 파일이다. 손으로 고치지 않는다.\n'
         '// 출처: /usr/share/dict/words (public domain), NGSL 1.2 (CC BY-SA 4.0,\n'
         '// Browne, Culligan & Phillips), HaneulKeyboard english_supplement (Apache-2.0).\n'
-        f'// 명령 폴더: {" ".join(command_dirs)}. zsh 이름: {"넣음" if args.zsh else "안 넣음"}.\n'
-        f'// 한국어 글: 어절 {len(freq)}종.\n\n'
+        f'// 명령 폴더: {" ".join(command_dirs)}. zsh 이름: {"넣음" if args.zsh else "안 넣음"}.\n\n'
         'enum EnglishWordList {\n'
         f'    /// 두벌식으로 완성 음절이 되는 영어 단어 {len(english)}개\n'
         f'    static let english = {swift_literal(english)}\n\n'

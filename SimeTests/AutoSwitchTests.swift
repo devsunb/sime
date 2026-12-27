@@ -580,6 +580,15 @@ final class AutoSwitchSessionTests: XCTestCase {
         XCTAssertNil(session.stat(after: space(at: 15)))
     }
 
+    func testShortKoreanWordsAreNotCommandNames() {
+        for (keys, hangul) in [("di", "야"), ("gud", "형"), ("al", "미"), ("sha", "놈")] {
+            type(keys)
+            XCTAssertEqual(space(), .rewrite(delete: keys.count, insert: hangul + " ", then: nil))
+        }
+        type("qmake")
+        XCTAssertEqual(space(), .pass)
+    }
+
     func testStatTellsWhyWordStaysEnglish() {
         type("gks")
         XCTAssertTrue(session.holdEnglish())

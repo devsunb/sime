@@ -1,9 +1,10 @@
 // scripts/gen-english-words.py가 만든 파일이다. 손으로 고치지 않는다.
 // 출처: /usr/share/dict/words (public domain), NGSL 1.2 (CC BY-SA 4.0,
 // Browne, Culligan & Phillips), HaneulKeyboard english_supplement (Apache-2.0).
+// 명령 폴더: /bin /sbin /usr/bin /usr/sbin. zsh 이름: 안 넣음.
 
 enum EnglishWordList {
-    /// 두벌식으로 완성 음절이 되는 영어 단어 4758개
+    /// 두벌식으로 완성 음절이 되는 영어 단어 4723개
     static let english = #"""
 ab
 ababdeh
@@ -105,7 +106,6 @@ akeake
 akeley
 akey
 akroasis
-al
 alabama
 alabaman
 alacha
@@ -135,7 +135,6 @@ alcor
 alcoran
 aldane
 aldus
-ale
 aleak
 alebench
 alecithal
@@ -909,7 +908,6 @@ circle
 circleci
 circlecid
 circlecis
-circo
 circus
 circusy
 cirque
@@ -954,7 +952,6 @@ civism
 civitan
 civvy
 cixo
-cjxl
 clachan
 clack
 clackama
@@ -1317,7 +1314,6 @@ coxitis
 coxy
 cozen
 cozy
-cpack
 cpan
 cpc
 cpv
@@ -1450,7 +1446,6 @@ dheneb
 dheri
 dhoti
 dhow
-di
 diabasic
 diabetic
 diabrosis
@@ -1693,7 +1688,6 @@ dizzy
 django
 djangod
 djangos
-djxl
 dlc
 dmc
 dnctl
@@ -1812,7 +1806,6 @@ dozend
 dozens
 dozenth
 dozy
-dua
 duadic
 dual
 duala
@@ -2253,7 +2246,6 @@ fishway
 fishweir
 fishworks
 fishworm
-fisql
 fissidens
 fissural
 fissuriform
@@ -2341,7 +2333,6 @@ fley
 fmt
 fn
 fnc
-fnlfmt
 foal
 foam
 foc
@@ -2455,7 +2446,6 @@ foxfish
 foxish
 foxy
 fozy
-fpack
 fps
 fpv
 fuchsia
@@ -2531,24 +2521,20 @@ ghaznevid
 ghegish
 gheleem
 ghent
-ghostid
 ghostish
 ghostism
 ghostland
 ghosty
 ghrush
-gi
 giant
 giantish
 giantism
 giantry
-gid
 giddify
 giddy
 gien
 gienah
 gif
-giffix
 gift
 giftie
 gigantic
@@ -2587,7 +2573,6 @@ gitksan
 gitlab
 gitlabd
 gitlabs
-gitleaks
 gittith
 gitzo
 gitzod
@@ -2634,8 +2619,6 @@ gleemaiden
 gleeman
 glen
 glent
-gls
-glslc
 gmake
 gmc
 gnaeus
@@ -2649,8 +2632,6 @@ gnc
 gneissic
 gneissitic
 gneissy
-gnl
-gnproc
 goal
 goala
 goald
@@ -2707,11 +2688,7 @@ gowl
 gown
 gownsman
 gowpen
-gpathchk
-gpdlc
 gpg
-gpgsm
-gpr
 gpt
 guaba
 guacharo
@@ -2742,7 +2719,6 @@ guayaba
 guaycuru
 guaycuruan
 guayroto
-gud
 gudame
 guddle
 guemal
@@ -2795,7 +2771,6 @@ qml
 qnap
 qnapd
 qnaps
-qodana
 quab
 quack
 quackery
@@ -3144,7 +3119,6 @@ ryzend
 ryzens
 sbc
 sbs
-sha
 shab
 shaban
 shabash
@@ -3205,7 +3179,6 @@ shaptan
 shari
 sharia
 shark
-sharkd
 sharn
 sharp
 sharpd
@@ -3505,7 +3478,6 @@ sleepwort
 sleigh
 sleight
 sleighty
-slencheck
 slendang
 slent
 slept
@@ -3532,7 +3504,6 @@ smeek
 smegma
 smelt
 smeltman
-smem
 smeth
 smethe
 smriti
@@ -4119,7 +4090,6 @@ tifa
 tiffie
 tiffish
 tiffle
-tiffmedian
 tiffy
 tift
 tight
@@ -4398,7 +4368,6 @@ tyriasis
 tyro
 tyrrhene
 tyto
-vhs
 vi
 via
 vial
@@ -4429,7 +4398,6 @@ video
 videod
 videos
 vidian
-vidir
 vidry
 vidua
 vidual
@@ -4640,7 +4608,6 @@ wishoskan
 wishram
 wishs
 wisht
-wishwn
 wisp
 wistit
 wistiti
@@ -4714,7 +4681,6 @@ wuzu
 wuzzle
 wuzzy
 wyandot
-xhs
 xicak
 xoana
 xpath
@@ -4765,13 +4731,9 @@ zyryan
 zythem
 """#
 
-    /// 한국어 어절의 앞부분과 같아 조사 분리에 쓰지 않는 단어 5개
+    /// 한국어 어절의 앞부분과 같아 조사 분리에 쓰지 않는 단어 1개
     static let splitBlock = #"""
-ale
-gud
 shfmt
-ska
-vhs
 """#
 
     /// 끝이 조사 키와 같지만 그 자체로 영어인 단어 5181개
